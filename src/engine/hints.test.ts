@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest'
+import { helpAfterWrong, hintFor } from './hints'
+import { item } from './testHelpers'
+
+describe('5.4 regel 1: goede antwoord en de som komt terug', () => {
+  it('laat het goede antwoord zien bij de eerste fout, zonder hint', () => {
+    const help = helpAfterWrong(item(6, 8), 1)
+    expect(help.answer).toBe(48)
+    expect(help.message).toContain('48')
+    expect(help.message).toContain('komt zo nog een keer')
+    expect(help.hint).toBeNull()
+  })
+
+  it('geeft het goede antwoord voor elke vorm', () => {
+    expect(helpAfterWrong(item(7, 8, 'gapRight'), 1).answer).toBe(8)
+    expect(helpAfterWrong(item(7, 8, 'gapLeft'), 1).answer).toBe(7)
+    expect(helpAfterWrong(item(7, 8, 'div'), 1).answer).toBe(7)
+  })
+})
+
+describe('5.4 regel 2: hint bij de tweede fout', () => {
+  it('geeft een hint bij de tweede fout op dezelfde som', () => {
+    expect(helpAfterWrong(item(6, 8), 2).hint).not.toBeNull()
+  })
+
+  it('wijst op omdraaien: 6 × 4 is hetzelfde als 4 × 6', () => {
+    expect(hintFor({ a: 6, b: 4 }, 'mul')).toEqual({
+      kind: 'swap',
+      text: '6 × 4 is hetzelfde als 4 × 6.',
+    })
+  })
+
+  it('rekent vanaf 5 ×: 6 × 8 = 5 × 8 + 1 × 8 = 40 + 8', () => {
+    expect(hintFor({ a: 6, b: 8 }, 'mul')).toEqual({
+      kind: 'anchor',
+      text: '6 × 8 = 5 × 8 + 1 × 8 = 40 + 8.',
+    })
+  })
+
+  it('rekent vanaf 10 ×: 9 × 7 = 10 × 7 min 7', () => {
+    expect(hintFor({ a: 9, b: 7 }, 'mul')).toEqual({
+      kind: 'anchor',
+      text: '9 × 7 = 10 × 7 min 1 × 7 = 70 min 7.',
+    })
+  })
+
+  it('geeft de ezelsbrug voor 7 × 8 en 8 × 7', () => {
+    expect(hintFor({ a: 7, b: 8 }, 'mul').text).toBe('5, 6, 7, 8: 56 = 7 × 8.')
+    expect(hintFor({ a: 8, b: 7 }, 'mul').kind).toBe('mnemonic')
+  })
+
+  it('heeft voor elke keersom van 2 t/m 10 een hint die het antwoord niet voorzegt', () => {
+    for (let a = 2; a <= 10; a++) {
+      for (let b = 1; b <= 10; b++) {
+        if ((a === 7 && b === 8) || (a === 8 && b === 7)) continue
+        const hint = hintFor({ a, b }, 'mul')
+        expect(hint.text.length).toBeGreaterThan(0)
+        expect(hint.text).not.toContain(`= ${a * b}.`)
+      }
+    }
+  })
+})
+
+describe('5.4 regel 3: vleksom en deelsom verwijzen naar de keersom', () => {
+  it('vraagt bij 7 × … = 56 naar de tafel van 7', () => {
+    expect(hintFor({ a: 7, b: 8 }, 'gapRight').text).toBe('Welke som uit de tafel van 7 is 56?')
+  })
+
+  it('vraagt bij … × 7 = 56 naar de tafel van 7', () => {
+    expect(hintFor({ a: 8, b: 7 }, 'gapLeft').text).toBe('Welke som uit de tafel van 7 is 56?')
+  })
+
+  it('vraagt bij 56 : 7 naar de tafel van 7', () => {
+    expect(hintFor({ a: 8, b: 7 }, 'div')).toEqual({
+      kind: 'viaMultiplication',
+      text: 'Welke som uit de tafel van 7 is 56?',
+    })
+  })
+})
