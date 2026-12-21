@@ -1,97 +1,145 @@
-import { useCallback, useState } from 'react'
-import { initialRewards, lessonsOn, recordLesson, currentStreak, type RewardState } from './app/rewards'
-import { progressFixture } from './app/devFixtures'
+import { useCallback, useMemo, useState } from 'react'
+import { currentStreak, lessonsOn, rewardsFromSessions, starsForLesson } from './app/rewards'
+import { beep, unlockSound } from './app/sound'
+import { useAppData } from './app/useAppData'
 import {
   applyAnswer,
   buildLesson,
   canStartLesson,
-  defaultSettings,
   localDate,
+  progressKey,
   type Answer,
   type LessonItem,
-  type ProgressMap,
 } from './engine'
 import { DoneScreen, type DoneInfo } from './screens/DoneScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import { LessonScreen, type LessonSummary } from './screens/LessonScreen'
+import { ParentArea } from './screens/parent/ParentArea'
+import { openDb } from './storage/db'
+import { averageMs, finishSession, saveAnswer, saveFactProgress, startSession } from './storage/repo'
+import type { SessionRecord } from './storage/types'
 
 type View =
   | { name: 'home' }
-  | { name: 'lesson'; items: LessonItem[]; id: number }
+  | { name: 'lesson'; items: LessonItem[]; session: SessionRecord }
   | { name: 'done'; info: DoneInfo }
+  | { name: 'parent' }
 
-function initialProgress(): ProgressMap {
-  if (import.meta.env.DEV) return progressFixture(location.search, localDate()) ?? {}
-  return {}
-}
-
-// Fase 2: alles staat in het geheugen. Opslaan in IndexedDB volgt in fase 3.
 function App() {
-  const [settings] = useState(defaultSettings)
-  const [progress, setProgress] = useState<ProgressMap>(initialProgress)
-  const [rewards, setRewards] = useState<RewardState>(initialRewards)
+  const db = useMemo(() => openDb(), [])
+  const { data, latest, setData, reload } = useAppData(db)
   const [view, setView] = useState<View>({ name: 'home' })
   const [emptyLesson, setEmptyLesson] = useState(false)
 
-  const today = localDate()
-  const canStart = canStartLesson(lessonsOn(rewards, today), settings)
+  const rewards = useMemo(() => rewardsFromSessions(data?.sessions ?? []), [data?.sessions])
 
-  const start = useCallback(() => {
+  const start = useCallback(async () => {
+    const current = latest.current
+    if (!current) return
+    const { learner, progress, sessions } = current
     const day = localDate()
-    if (!canStartLesson(lessonsOn(rewards, day), settings)) return
-    const items = buildLesson(progress, settings, day)
+    if (!canStartLesson(lessonsOn(rewardsFromSessions(sessions), day), learner.settings)) return
+    unlockSound()
+    const items = buildLesson(progress, learner.settings, day)
     if (items.length === 0) {
       setEmptyLesson(true)
       setView({ name: 'home' })
       return
     }
     setEmptyLesson(false)
-    setView({ name: 'lesson', items, id: Date.now() })
-  }, [progress, rewards, settings])
+    const session = await startSession(db, learner.id, 'daily')
+    setView({ name: 'lesson', items, session })
+  }, [db, latest])
 
   const onAnswer = useCallback(
-    (answer: Answer) => setProgress((p) => applyAnswer(p, answer, localDate(), settings)),
-    [settings],
+    (session: SessionRecord, answer: Answer, correct: boolean) => {
+      const current = latest.current
+      if (!current) return
+      const progress = applyAnswer(current.progress, answer, localDate(), current.learner.settings)
+      setData({ ...current, progress })
+      if (current.learner.settings.sound) beep(correct)
+      void saveFactProgress(db, current.learner.id, [progress[progressKey(answer.factKey, answer.form)]])
+      void saveAnswer(db, session.id, answer, correct)
+    },
+    [db, latest, setData],
   )
 
   const onFinish = useCallback(
-    (summary: LessonSummary) => {
-      const day = localDate()
-      const isFirstToday = lessonsOn(rewards, day) === 0
-      const { state, starsEarned } = recordLesson(rewards, day, summary)
-      setRewards(state)
+    async (session: SessionRecord, summary: LessonSummary) => {
+      const current = latest.current
+      if (!current) return
+      const before = rewardsFromSessions(current.sessions)
+      const isFirstToday = lessonsOn(before, session.day) === 0
+      const finished: SessionRecord = {
+        ...session,
+        finishedAt: Date.now(),
+        total: summary.total,
+        firstTryCorrect: summary.firstTryCorrect,
+        avgMs: await averageMs(db, session.id),
+        starsEarned: starsForLesson(summary.firstTryCorrect, isFirstToday),
+      }
+      await finishSession(db, finished)
+      const sessions = [...current.sessions.filter((s) => s.id !== session.id), finished]
+      setData({ ...current, sessions })
+      const after = rewardsFromSessions(sessions)
       setView({
         name: 'done',
         info: {
           ...summary,
-          starsEarned,
+          starsEarned: finished.starsEarned,
           isFirstToday,
-          streak: currentStreak(state, day),
-          canPlayAgain: canStartLesson(lessonsOn(state, day), settings),
+          streak: currentStreak(after, session.day),
+          canPlayAgain: canStartLesson(lessonsOn(after, localDate()), current.learner.settings),
         },
       })
     },
-    [rewards, settings],
+    [db, latest, setData],
   )
 
   const home = useCallback(() => setView({ name: 'home' }), [])
 
+  if (!data) return null
+
   switch (view.name) {
     case 'lesson':
-      return <LessonScreen key={view.id} items={view.items} onAnswer={onAnswer} onFinish={onFinish} onQuit={home} />
+      return (
+        <LessonScreen
+          key={view.session.id}
+          items={view.items}
+          onAnswer={(answer, correct) => onAnswer(view.session, answer, correct)}
+          onFinish={(summary) => void onFinish(view.session, summary)}
+          onQuit={home}
+        />
+      )
     case 'done':
-      return <DoneScreen info={view.info} onHome={home} onAgain={start} />
-    case 'home':
+      return <DoneScreen info={view.info} onHome={home} onAgain={() => void start()} />
+    case 'parent':
+      return (
+        <ParentArea
+          db={db}
+          learner={data.learner}
+          onLearnerChange={(learner) => setData({ ...data, learner })}
+          onDataReplaced={async () => {
+            await reload()
+          }}
+          onClose={home}
+        />
+      )
+    case 'home': {
+      const today = localDate()
       return (
         <HomeScreen
           today={today}
+          name={data.learner.name}
           rewards={rewards}
-          settings={settings}
-          canStart={canStart}
+          settings={data.learner.settings}
+          canStart={canStartLesson(lessonsOn(rewards, today), data.learner.settings)}
           emptyLesson={emptyLesson}
-          onStart={start}
+          onStart={() => void start()}
+          onParent={() => setView({ name: 'parent' })}
         />
       )
+    }
   }
 }
 

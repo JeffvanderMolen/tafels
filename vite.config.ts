@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // Nep-IndexedDB voor de opslagtests. Moet geladen zijn voordat Dexie start.
+    setupFiles: ['fake-indexeddb/auto'],
   },
 })

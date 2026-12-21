@@ -1,29 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
-
-/** Lees de som van het scherm en reken het goede antwoord uit. */
-async function currentQuestion(page: Page) {
-  const q = page.getByTestId('question')
-  const a = Number(await q.getAttribute('data-a'))
-  const b = Number(await q.getAttribute('data-b'))
-  const form = await q.getAttribute('data-form')
-  const answer = form === 'mul' ? a * b : form === 'gapRight' ? b : a
-  return { key: `${a}x${b}`, a, b, form, answer }
-}
-
-async function typeWithPad(page: Page, value: number) {
-  for (const digit of String(value)) {
-    await page.getByRole('button', { name: digit, exact: true }).click()
-  }
-  await page.getByRole('button', { name: 'Controleer' }).click()
-}
-
-async function typeWithKeyboard(page: Page, value: number) {
-  await page.keyboard.type(String(value))
-  await page.keyboard.press('Enter')
-}
+import { expect, test } from '@playwright/test'
+import { FIXTURE_URL, currentQuestion, playLessonAllCorrect, typeWithKeyboard, typeWithPad } from './helpers'
 
 test('een les van 15 sommen met één fout antwoord loopt goed af', async ({ page }) => {
-  await page.goto('/?fixture=alles-aan-de-beurt')
+  await page.goto(FIXTURE_URL)
   await page.getByRole('button', { name: 'Start je les' }).click()
   await expect(page.getByTestId('count')).toHaveText('0/15')
 
@@ -74,8 +53,22 @@ test('een les van 15 sommen met één fout antwoord loopt goed af', async ({ pag
   await expect(page.getByRole('button', { name: 'Nog een rondje' })).toBeVisible()
 })
 
+test('na herladen is de voortgang er nog', async ({ page }) => {
+  await page.goto(FIXTURE_URL)
+  await page.getByRole('button', { name: 'Start je les' }).click()
+  await playLessonAllCorrect(page)
+  await page.getByRole('button', { name: 'Naar huis' }).click()
+  await expect(page.getByTestId('home-stars')).toHaveText('18')
+
+  await page.reload()
+  await expect(page.getByTestId('home-stars')).toHaveText('18')
+  await expect(page.getByTestId('home-streak')).toHaveText('1')
+  await expect(page.locator('[data-done="true"]')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Nog een rondje' })).toBeVisible()
+})
+
 test('knoppen voor het kind zijn minimaal 64 pixels hoog', async ({ page }) => {
-  await page.goto('/?fixture=alles-aan-de-beurt')
+  await page.goto(FIXTURE_URL)
   const start = page.getByRole('button', { name: 'Start je les' })
   expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(64)
   await start.click()
@@ -86,7 +79,7 @@ test('knoppen voor het kind zijn minimaal 64 pixels hoog', async ({ page }) => {
 })
 
 test('stoppen brengt je terug naar huis zonder les te tellen', async ({ page }) => {
-  await page.goto('/?fixture=alles-aan-de-beurt')
+  await page.goto(FIXTURE_URL)
   await page.getByRole('button', { name: 'Start je les' }).click()
   await page.getByRole('button', { name: 'Stoppen' }).click()
   await expect(page.getByRole('button', { name: 'Start je les' })).toBeVisible()

@@ -1,0 +1,68 @@
+import type { FactProgress, Form, LocalDate, SessionMode, Settings } from '../engine'
+
+export interface AppSettings extends Settings {
+  sound: boolean
+}
+
+export interface Learner {
+  id: string
+  /** Alleen op dit apparaat. Komt nooit in de code of de repository. */
+  name: string
+  settings: AppSettings
+  createdAt: number
+}
+
+export interface StoredFactProgress extends FactProgress {
+  learnerId: string
+}
+
+export interface SessionRecord {
+  id: string
+  learnerId: string
+  mode: SessionMode
+  /** Lokale datum waarop de sessie begon. */
+  day: LocalDate
+  startedAt: number
+  finishedAt: number | null
+  total: number
+  firstTryCorrect: number
+  avgMs: number
+  starsEarned: number
+}
+
+export interface AnswerRecord {
+  id: string
+  sessionId: string
+  factKey: string
+  form: Form
+  given: number | null
+  isCorrect: boolean
+  ms: number
+  attempt: number
+}
+
+export interface Achievement {
+  id: string
+  learnerId: string
+  code: string
+  earnedOn: LocalDate
+}
+
+/** Hash van een geheim met PBKDF2 (SHA-256). Het geheim zelf wordt nergens bewaard. */
+export interface SecretHash {
+  hash: string
+  salt: string
+  iterations: number
+}
+
+export interface Meta {
+  key: 'main'
+  schemaVersion: number
+  /** Null zolang er nog niet om blijvende opslag is gevraagd. */
+  persistGranted: boolean | null
+  parentCode: SecretHash | null
+  recoveryHash: SecretHash | null
+  failedAttempts: number
+  /** Tijdstip (ms) tot wanneer het ouderdeel op slot zit. */
+  lockedUntil: number | null
+}

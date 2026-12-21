@@ -22,7 +22,7 @@ export interface LessonSummary {
 
 interface Props {
   items: LessonItem[]
-  onAnswer: (answer: Answer) => void
+  onAnswer: (answer: Answer, correct: boolean) => void
   onFinish: (summary: LessonSummary) => void
   onQuit: () => void
 }
@@ -48,7 +48,7 @@ export function LessonScreen({ items, onAnswer, onFinish, onQuit }: Props) {
     if (!current || feedback || input === '') return
     const ms = performance.now() - shownAt.current
     const outcome = answerCurrent(run, Number(input), ms, Math.random)
-    onAnswer(outcome.answer)
+    onAnswer(outcome.answer, outcome.correct)
     setRun(outcome.run)
     setFeedback({
       correct: outcome.correct,

@@ -7,14 +7,16 @@ const DAY_NAMES = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
 
 interface Props {
   today: LocalDate
+  name: string
   rewards: RewardState
   settings: Settings
   canStart: boolean
   emptyLesson: boolean
   onStart: () => void
+  onParent: () => void
 }
 
-export function HomeScreen({ today, rewards, settings, canStart, emptyLesson, onStart }: Props) {
+export function HomeScreen({ today, name, rewards, settings, canStart, emptyLesson, onStart, onParent }: Props) {
   const streak = currentStreak(rewards, today)
   const lessonsToday = lessonsOn(rewards, today)
 
@@ -37,11 +39,22 @@ export function HomeScreen({ today, rewards, settings, canStart, emptyLesson, on
         <Pill label="Sterren">
           ⭐ <span data-testid="home-stars">{rewards.stars}</span>
         </Pill>
+        <button
+          type="button"
+          onClick={onParent}
+          aria-label="Voor ouders"
+          className="ml-auto grid size-16 place-items-center rounded-full bg-black/15 text-white"
+        >
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <circle cx="12" cy="12" r="3.2" />
+            <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+          </svg>
+        </button>
       </div>
 
       <div className="my-5 grid grid-cols-1 items-center gap-5 text-center text-white sm:grid-cols-[1fr_1.1fr] sm:text-left">
         <div>
-          <h1 className="text-[clamp(34px,6vw,52px)] leading-none font-bold">Hoi!</h1>
+          <h1 className="text-[clamp(34px,6vw,52px)] leading-none font-bold">{name ? `Hoi ${name}!` : 'Hoi!'}</h1>
           <p className="mt-2 text-[19px]" data-testid="home-sub">
             {sub}
           </p>

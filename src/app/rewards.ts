@@ -86,3 +86,20 @@ export function weekDays(today: LocalDate): LocalDate[] {
   const weekday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7
   return Array.from({ length: 7 }, (_, i) => addDays(today, i - weekday))
 }
+
+/** Afgeronde sessie zoals hij is opgeslagen. */
+export interface FinishedLesson {
+  day: LocalDate
+  startedAt: number
+  finishedAt: number | null
+  firstTryCorrect: number
+  total: number
+}
+
+/** Bouw sterren, vlammetje en dagoverzicht opnieuw op uit de opgeslagen sessies. */
+export function rewardsFromSessions(sessions: readonly FinishedLesson[]): RewardState {
+  return [...sessions]
+    .filter((s) => s.finishedAt !== null)
+    .sort((a, b) => a.startedAt - b.startedAt)
+    .reduce((state, s) => recordLesson(state, s.day, s).state, initialRewards)
+}

@@ -4,6 +4,7 @@ import {
   initialRewards,
   lessonsOn,
   recordLesson,
+  rewardsFromSessions,
   starsForLesson,
   weekDays,
 } from './rewards'
@@ -74,5 +75,20 @@ describe('dagoverzicht', () => {
       '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05', '2026-03-06', '2026-03-07', '2026-03-08',
     ])
     expect(weekDays('2026-03-08')[0]).toBe('2026-03-02')
+  })
+})
+
+describe('na herladen', () => {
+  it('bouwt sterren en vlammetje opnieuw op uit de sessies', () => {
+    const sessions = [
+      { day: '2026-03-03', startedAt: 3, finishedAt: 4, firstTryCorrect: 10, total: 15 },
+      { day: '2026-03-02', startedAt: 1, finishedAt: 2, firstTryCorrect: 12, total: 15 },
+      { day: '2026-03-03', startedAt: 5, finishedAt: null, firstTryCorrect: 0, total: 0 },
+    ]
+    let expected = recordLesson(initialRewards, '2026-03-02', sessions[1]).state
+    expected = recordLesson(expected, '2026-03-03', sessions[0]).state
+    expect(rewardsFromSessions(sessions)).toEqual(expected)
+    expect(expected.stars).toBe(15 + 13)
+    expect(expected.streak).toBe(2)
   })
 })

@@ -1,0 +1,59 @@
+import { expect, type Page } from '@playwright/test'
+
+export const FIXTURE_URL = '/?fixture=alles-aan-de-beurt'
+
+/** Lees de som van het scherm en reken het goede antwoord uit. */
+export async function currentQuestion(page: Page) {
+  const q = page.getByTestId('question')
+  const a = Number(await q.getAttribute('data-a'))
+  const b = Number(await q.getAttribute('data-b'))
+  const form = await q.getAttribute('data-form')
+  const answer = form === 'mul' ? a * b : form === 'gapRight' ? b : a
+  return { key: `${a}x${b}`, a, b, form, answer }
+}
+
+export async function typeWithPad(page: Page, value: number) {
+  for (const digit of String(value)) {
+    await page.getByRole('button', { name: digit, exact: true }).click()
+  }
+  await page.getByRole('button', { name: 'Controleer' }).click()
+}
+
+export async function typeWithKeyboard(page: Page, value: number) {
+  await page.keyboard.type(String(value))
+  await page.keyboard.press('Enter')
+}
+
+/** Speel een hele les uit met alleen goede antwoorden. */
+export async function playLessonAllCorrect(page: Page) {
+  const naarHuis = page.getByRole('button', { name: 'Naar huis' })
+  for (let i = 0; i < 40; i++) {
+    await expect(page.getByTestId('question').or(naarHuis)).toBeVisible()
+    if (await naarHuis.isVisible()) return
+    const q = await currentQuestion(page)
+    await typeWithKeyboard(page, q.answer)
+    await page.getByRole('button', { name: 'Verder' }).click()
+  }
+  throw new Error('De les hield niet op')
+}
+
+/** Voer een oudercode in op het cijferscherm van het ouderdeel. */
+export async function enterCode(page: Page, code: string) {
+  for (const digit of code) {
+    await page.getByRole('button', { name: `Cijfer ${digit}`, exact: true }).click()
+  }
+  await page.getByRole('button', { name: 'Bevestig code' }).click()
+}
+
+/** Stel de oudercode voor het eerst in. Geeft de herstelcode terug. */
+export async function setupCode(page: Page, code: string): Promise<string> {
+  await page.getByRole('button', { name: 'Voor ouders' }).click()
+  await expect(page.getByText('Kies een oudercode')).toBeVisible()
+  await enterCode(page, code)
+  await expect(page.getByText('Voer de code nog een keer in')).toBeVisible()
+  await enterCode(page, code)
+  const recovery = (await page.getByTestId('recovery-code').textContent())!.trim()
+  await page.getByRole('button', { name: 'Ik heb hem bewaard' }).click()
+  await expect(page.getByRole('heading', { name: 'Ouderdeel' })).toBeVisible()
+  return recovery
+}
