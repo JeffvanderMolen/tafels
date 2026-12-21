@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 
-export const FIXTURE_URL = '/?fixture=alles-aan-de-beurt'
+export const FIXTURE_URL = './?fixture=alles-aan-de-beurt'
 
 /** Lees de som van het scherm en reken het goede antwoord uit. */
 export async function currentQuestion(page: Page) {

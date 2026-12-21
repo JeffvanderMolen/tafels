@@ -3,7 +3,7 @@ import { FIXTURE_URL, enterCode, playLessonAllCorrect, setupCode } from './helpe
 
 test.describe('oudercode', () => {
   test('instellen, daarna openen met de juiste code en niet met een foute', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('./')
     const recovery = await setupCode(page, '2580')
     expect(recovery).toMatch(/^[A-Z0-9]{4} [A-Z0-9]{4} [A-Z0-9]{4}$/)
     await page.getByRole('button', { name: 'Klaar' }).click()
@@ -16,7 +16,7 @@ test.describe('oudercode', () => {
   })
 
   test('weigert zwakke codes en codes die niet overeenkomen', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('./')
     await page.getByRole('button', { name: 'Voor ouders' }).click()
     await enterCode(page, '1234')
     await expect(page.getByRole('alert')).toContainText('te makkelijk')
@@ -28,7 +28,7 @@ test.describe('oudercode', () => {
 
   test('na 5 fouten een wachttijd die blijft na herladen', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-03-02T15:00:00+01:00') })
-    await page.goto('/')
+    await page.goto('./')
     await setupCode(page, '2580')
     await page.getByRole('button', { name: 'Klaar' }).click()
 
@@ -51,7 +51,7 @@ test.describe('oudercode', () => {
   })
 
   test('met de herstelcode stel je een nieuwe code in', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('./')
     const recovery = await setupCode(page, '2580')
     await page.getByRole('button', { name: 'Klaar' }).click()
 
@@ -71,7 +71,7 @@ test.describe('oudercode', () => {
   })
 
   test('code wijzigen: huidige code, dan twee keer de nieuwe', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('./')
     await setupCode(page, '2580')
     await page.getByRole('button', { name: 'Code wijzigen' }).click()
     await enterCode(page, '2580')
@@ -86,7 +86,7 @@ test.describe('oudercode', () => {
 
   test('sluit automatisch na 5 minuten niets doen en bij wisselen van app', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-03-02T15:00:00+01:00') })
-    await page.goto('/')
+    await page.goto('./')
     await setupCode(page, '2580')
     await page.clock.fastForward('04:50')
     await expect(page.getByRole('heading', { name: 'Ouderdeel' })).toBeVisible()
@@ -135,7 +135,7 @@ test.describe('gegevens', () => {
         },
       })
     })
-    await page.goto('/')
+    await page.goto('./')
     await setupCode(page, '2580')
     await page.getByRole('button', { name: 'Back-up maken' }).click()
     await expect(page.getByText('Back-up gemaakt.')).toBeVisible()
@@ -163,7 +163,7 @@ test.describe('gegevens', () => {
     // Een lege browser, zonder fixture.
     const empty = await browser.newContext({ viewport: page.viewportSize()! })
     const fresh = await empty.newPage()
-    await fresh.goto('/')
+    await fresh.goto('./')
     await expect(fresh.getByTestId('home-stars')).toHaveText('0')
     await setupCode(fresh, '4826')
     await fresh.getByTestId('backup-input').setInputFiles(file)
@@ -183,7 +183,7 @@ test.describe('gegevens', () => {
   })
 
   test('weigert een bestand dat geen back-up is', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('./')
     await setupCode(page, '2580')
     await page.getByTestId('backup-input').setInputFiles({
       name: 'iets.json',
@@ -211,7 +211,7 @@ test.describe('gegevens', () => {
   })
 
   test('toont of blijvende opslag aan staat', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('./')
     await setupCode(page, '2580')
     await expect(page.getByTestId('persist-status')).toContainText('Blijvende opslag:')
   })
