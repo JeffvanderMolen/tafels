@@ -1,0 +1,103 @@
+import { currentStreak, lessonsOn, weekDays, type RewardState } from '../app/rewards'
+import { Mascot } from '../components/Mascot'
+import { BigButton, Card, Pill, Screen } from '../components/ui'
+import { daysBetween, type LocalDate, type Settings } from '../engine'
+
+const DAY_NAMES = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+
+interface Props {
+  today: LocalDate
+  rewards: RewardState
+  settings: Settings
+  canStart: boolean
+  emptyLesson: boolean
+  onStart: () => void
+}
+
+export function HomeScreen({ today, rewards, settings, canStart, emptyLesson, onStart }: Props) {
+  const streak = currentStreak(rewards, today)
+  const lessonsToday = lessonsOn(rewards, today)
+
+  const sub = !canStart
+    ? `Je hebt vandaag al ${lessonsToday} lessen gedaan. Morgen weer!`
+    : lessonsToday > 0
+      ? 'Je les van vandaag is klaar. Wil je nog een rondje?'
+      : streak > 0
+        ? `Je hebt al ${streak} ${streak === 1 ? 'dag' : 'dagen'} op rij geoefend. Houd je vlammetje brandend!`
+        : 'Klaar voor je tafels van vandaag?'
+
+  const buttonText = !canStart ? 'Morgen weer!' : lessonsToday > 0 ? 'Nog een rondje' : 'Start je les'
+
+  return (
+    <Screen>
+      <div className="flex items-center gap-3">
+        <Pill label="Vlammetje">
+          🔥 <span data-testid="home-streak">{streak}</span>
+        </Pill>
+        <Pill label="Sterren">
+          ⭐ <span data-testid="home-stars">{rewards.stars}</span>
+        </Pill>
+      </div>
+
+      <div className="my-5 grid grid-cols-1 items-center gap-5 text-center text-white sm:grid-cols-[1fr_1.1fr] sm:text-left">
+        <div>
+          <h1 className="text-[clamp(34px,6vw,52px)] leading-none font-bold">Hoi!</h1>
+          <p className="mt-2 text-[19px]" data-testid="home-sub">
+            {sub}
+          </p>
+        </div>
+        <Mascot className="row-start-1 mx-auto w-full max-w-[220px] drop-shadow-[0_10px_0_rgba(0,0,0,.12)] sm:col-start-2 sm:max-w-[300px]" />
+      </div>
+
+      <BigButton onClick={onStart} disabled={!canStart}>
+        {buttonText}
+      </BigButton>
+      {emptyLesson && (
+        <p className="mt-3 text-center text-lg text-white">Er zijn nu geen sommen om te oefenen.</p>
+      )}
+
+      {settings.testDate && daysBetween(today, settings.testDate) >= 0 && (
+        <Countdown days={daysBetween(today, settings.testDate)} />
+      )}
+
+      <Card>
+        <h2 className="mb-3 text-[22px] font-bold">Deze week</h2>
+        <div className="grid grid-cols-7 gap-2 text-center">
+          {weekDays(today).map((day, i) => {
+            const done = lessonsOn(rewards, day) > 0
+            return (
+              <div key={day} data-testid={`day-${day}`} data-done={done}>
+                <b
+                  className={`mx-auto mb-1 grid aspect-square max-w-[52px] place-items-center rounded-full text-xl ${
+                    done ? 'bg-sun text-navy' : 'bg-tile'
+                  } ${day === today ? 'outline-3 outline-offset-2 outline-sun' : ''}`}
+                >
+                  {done ? '🔥' : ''}
+                </b>
+                <small className="text-sm text-soft">{DAY_NAMES[i]}</small>
+              </div>
+            )
+          })}
+        </div>
+      </Card>
+    </Screen>
+  )
+}
+
+function Countdown({ days }: { days: number }) {
+  return (
+    <Card>
+      <div className="flex items-center gap-3.5">
+        <strong className="text-[44px] leading-none">{days === 0 ? '🎉' : days}</strong>
+        <div>
+          <h2 className="text-[22px] font-bold">
+            {days === 0 ? 'Vandaag is de toets!' : days === 1 ? 'dag tot de toets' : 'dagen tot de toets'}
+          </h2>
+          <div className="text-[15px] text-soft">
+            {days === 0 ? 'Je hebt goed geoefend. Succes!' : 'Elke dag een rondje en je bent er klaar voor.'}
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}

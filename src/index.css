@@ -1,1 +1,69 @@
 @import "tailwindcss";
+@import "@fontsource/fredoka/latin-400.css";
+@import "@fontsource/fredoka/latin-500.css";
+@import "@fontsource/fredoka/latin-600.css";
+@import "@fontsource/fredoka/latin-700.css";
+
+@theme {
+  --font-sans: Fredoka, "Avenir Next", system-ui, sans-serif;
+  --color-sea: light-dark(#19b6c9, #0c2a33);
+  --color-card: light-dark(#ffffff, #123a46);
+  --color-ink: light-dark(#17324d, #eaf7fa);
+  --color-soft: light-dark(#5b7186, #a9c7cf);
+  --color-line: light-dark(#e3edf2, #21505e);
+  --color-tile: light-dark(#f2f7fa, #0f3440);
+  --color-navy: #17324d;
+  --color-sun: #ffd23f;
+  --color-sun-dark: #e0a800;
+  --color-ok: #2fbf5b;
+  --color-ok-dark: #20923f;
+  --color-no: #ff5a4e;
+  --color-no-dark: #d63b30;
+
+  --animate-shake: shake 0.35s;
+  --animate-pop: pop 0.35s;
+
+  @keyframes shake {
+    25% { transform: translateX(-10px); }
+    75% { transform: translateX(10px); }
+  }
+  @keyframes pop {
+    50% { transform: scale(1.08); }
+  }
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background: var(--color-sea);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  line-height: 1.45;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--color-sun);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

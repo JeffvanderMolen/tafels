@@ -32,6 +32,7 @@ export const defaultSettings: Settings = {
   speedLimitMs: DEFAULT_SPEED_LIMIT_MS,
   testDate: null,
   divisionEnabled: false,
+  maxLessonsPerDay: 10,
 }
 
 export function progressKey(factKey: string, form: Form): string {
@@ -106,7 +107,8 @@ function clamp01(n: number): number {
 
 /**
  * Verwerk één antwoord tot nieuwe voortgang (5.1). Geeft een nieuwe map terug;
- * de oude blijft ongewijzigd.
+ * de oude blijft ongewijzigd. Een som gaat alleen een doos omhoog als hij aan de
+ * beurt is. Zo blijven de herhaalmomenten kloppen als er meerdere lessen per dag zijn.
  */
 export function applyAnswer(
   progress: ProgressMap,
@@ -116,7 +118,9 @@ export function applyAnswer(
 ): ProgressMap {
   const fact = parseFactKey(answer.factKey)
   const key = progressKey(answer.factKey, answer.form)
-  const before = progress[key] ?? freshRecord(answer.factKey, answer.form, today)
+  const existing = progress[key]
+  const before = existing ?? freshRecord(answer.factKey, answer.form, today)
+  const isDue = existing === undefined || existing.dueOn <= today
   const correct = isCorrectAnswer({ form: answer.form, a: fact.a, b: fact.b }, answer.given)
   const fast = correct && answer.ms <= speedLimitFor(settings, today)
 
@@ -133,7 +137,7 @@ export function applyAnswer(
     power += (1 - power) * LEARN_RATE
     if (fast) {
       speed += (1 - speed) * LEARN_RATE
-      if (lastBoxUpOn !== today && box < MAX_BOX) {
+      if (isDue && lastBoxUpOn !== today && box < MAX_BOX) {
         box += 1
         lastBoxUpOn = today
       }
@@ -151,7 +155,8 @@ export function applyAnswer(
     speed: clamp01(speed),
     avgMs: Math.round((before.avgMs * before.seen + answer.ms) / seen),
     lastSeenOn: today,
-    dueOn: addDays(today, BOX_INTERVAL_DAYS[box]),
+    // Extra oefenen voor het herhaalmoment verschuift het herhaalmoment niet.
+    dueOn: correct && !isDue ? before.dueOn : addDays(today, BOX_INTERVAL_DAYS[box]),
     lastBoxUpOn,
   }
   return { ...progress, [key]: after }

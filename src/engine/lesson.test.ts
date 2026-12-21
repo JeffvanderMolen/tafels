@@ -5,6 +5,7 @@ import {
   arrange,
   breaksOrder,
   buildLesson,
+  canStartLesson,
   newFactsIntroducedOn,
   requeueAfterWrong,
   showsTimer,
@@ -124,7 +125,9 @@ describe('5.2 regel 2: maximaal 3 nieuwe sommen per dag uit het volgende eiland'
       progress = applyAnswer(progress, { factKey: it.factKey, form: it.form, given: it.a * it.b, ms: 1500, attempt: 1 }, TODAY)
     }
     expect(newFactsIntroducedOn(progress, TODAY)).toBe(3)
-    expect(buildLesson(progress, settings(), TODAY, seededRng(2))).toHaveLength(0)
+    const second = buildLesson(progress, settings(), TODAY, seededRng(2))
+    expect(second.length).toBeGreaterThan(0)
+    expect(second.every((i) => progress[progressKey(i.factKey, 'mul')] !== undefined)).toBe(true)
   })
 
   it('neemt nieuwe sommen alleen uit het volgende eiland', () => {
@@ -160,11 +163,46 @@ describe('5.2 regel 3: aanvullen met gekende sommen', () => {
     expect(lesson.map((i) => i.factKey)).toContain('mul:3x4')
   })
 
-  it('neemt geen onderhoud uit lage dozen die nog niet aan de beurt zijn', () => {
-    // Alleen 7 × 8 en 8 × 7 komen als vaste extra herhaling (regel 6).
-    const progress = allFactsIn(1)
-    const keys = buildLesson(progress, settings(), TODAY, seededRng(1)).map((i) => i.factKey)
-    expect(keys.sort()).toEqual(['mul:7x8', 'mul:8x7'])
+  it('neemt gekende sommen als onderhoud mee, ook als er veel zwakkere zijn', () => {
+    const progress = { ...allFactsIn(1), ...mapOf(record(2, 2, { box: 5, dueOn: '2026-04-01' }), record(5, 5, { box: 5, dueOn: '2026-04-01' })) }
+    for (const seed of seeds.slice(0, 10)) {
+      const keys = buildLesson(progress, settings({ lessonSize: 15 }), TODAY, seededRng(seed)).map((i) => i.factKey)
+      expect(keys).toHaveLength(15)
+      expect(keys).toContain('mul:2x2')
+      expect(keys).toContain('mul:5x5')
+    }
+  })
+
+  it('vult een extra les aan met sommen die nog niet aan de beurt zijn, zwakkere vaker', () => {
+    const progress = {
+      ...allFactsIn(5),
+      ...Object.fromEntries(
+        Object.entries(allFactsIn(1)).filter(([, r]) => r.factKey.startsWith('mul:3x')),
+      ),
+    }
+    let weak = 0
+    let total = 0
+    for (const seed of seeds) {
+      const lesson = buildLesson(progress, settings({ lessonSize: 15 }), TODAY, seededRng(seed))
+      expect(lesson).toHaveLength(15)
+      weak += lesson.filter((i) => i.a === 3).length
+      total += lesson.length
+    }
+    // 10 van de 100 sommen zitten in doos 1. Gelijk verdeeld zou dat 10% zijn.
+    expect(weak / total).toBeGreaterThan(0.2)
+  })
+})
+
+describe('maximaal 10 lessen per dag', () => {
+  it('staat standaard 10 lessen per dag toe', () => {
+    expect(canStartLesson(0, settings())).toBe(true)
+    expect(canStartLesson(9, settings())).toBe(true)
+    expect(canStartLesson(10, settings())).toBe(false)
+  })
+
+  it('volgt een andere ingestelde grens', () => {
+    expect(canStartLesson(2, settings({ maxLessonsPerDay: 3 }))).toBe(true)
+    expect(canStartLesson(3, settings({ maxLessonsPerDay: 3 }))).toBe(false)
   })
 })
 

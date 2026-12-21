@@ -91,11 +91,53 @@ describe('5.1 regel 4: maximaal één doos per dag', () => {
     expect(at(p).box).toBe(2)
   })
 
-  it('gaat de volgende dag weer een doos omhoog', () => {
+  it('gaat op het volgende herhaalmoment weer een doos omhoog', () => {
     let p = mapOf(record(7, 8, { box: 1 }))
     p = applyAnswer(p, answer(56, fast), TODAY)
-    p = applyAnswer(p, answer(56, fast), addDays(TODAY, 1))
+    expect(at(p).dueOn).toBe(addDays(TODAY, 2))
+    p = applyAnswer(p, answer(56, fast), at(p).dueOn)
     expect(at(p).box).toBe(3)
+  })
+})
+
+describe('meerdere lessen per dag: alleen omhoog als de som aan de beurt is', () => {
+  it('blijft bij extra oefenen voor het herhaalmoment in dezelfde doos', () => {
+    const before = mapOf(record(7, 8, { box: 2, dueOn: addDays(TODAY, 3) }))
+    const after = at(applyAnswer(before, answer(56, fast), TODAY))
+    expect(after.box).toBe(2)
+    expect(after.dueOn).toBe(addDays(TODAY, 3))
+  })
+
+  it('telt extra oefenen wel mee voor power en speed', () => {
+    const before = mapOf(record(7, 8, { box: 2, power: 0.5, speed: 0.5, dueOn: addDays(TODAY, 3) }))
+    const after = at(applyAnswer(before, answer(56, fast), TODAY))
+    expect(after.power).toBeGreaterThan(0.5)
+    expect(after.speed).toBeGreaterThan(0.5)
+  })
+
+  it('zet een som die bij extra oefenen fout gaat wel terug naar doos 0', () => {
+    const before = mapOf(record(7, 8, { box: 3, dueOn: addDays(TODAY, 3) }))
+    const after = at(applyAnswer(before, answer(54, fast), TODAY))
+    expect(after.box).toBe(0)
+    expect(after.dueOn).toBe(addDays(TODAY, 1))
+  })
+
+  it('laat een foute som die later in de les goed gaat in doos 0, morgen terug', () => {
+    let p = mapOf(record(7, 8, { box: 3 }))
+    p = applyAnswer(p, answer(54, fast), TODAY)
+    p = applyAnswer(p, answer(56, fast, { attempt: 2 }), TODAY)
+    expect(at(p).box).toBe(0)
+    expect(at(p).dueOn).toBe(addDays(TODAY, 1))
+  })
+
+  it('maakt een som niet sneller gekend door tien lessen per dag', () => {
+    let p: ProgressMap = {}
+    for (let day = 0; day < 5; day++) {
+      for (let lesson = 0; lesson < 10; lesson++) p = applyAnswer(p, answer(56, fast), addDays(TODAY, day))
+    }
+    // Dag 0 doos 1, dag 1 doos 2, dag 3 doos 3. Dag 2 en 4 is hij niet aan de beurt.
+    expect(at(p).box).toBe(3)
+    expect(isKnown(at(p))).toBe(false)
   })
 })
 
@@ -182,8 +224,10 @@ describe('isKnown', () => {
     for (let i = 0; i < 10; i++) sameDay = applyAnswer(sameDay, answer(56, fast), TODAY)
     expect(isKnown(at(sameDay))).toBe(false)
 
-    let p: ProgressMap = {}
-    for (let day = 0; day < 4; day++) p = applyAnswer(p, answer(56, fast), addDays(TODAY, day))
+    // Steeds op het herhaalmoment: dag 0, 1, 3 en 7.
+    let p: ProgressMap = applyAnswer({}, answer(56, fast), TODAY)
+    for (let i = 0; i < 3; i++) p = applyAnswer(p, answer(56, fast), at(p).dueOn)
+    expect(at(p).lastSeenOn).toBe(addDays(TODAY, 7))
     expect(isKnown(at(p))).toBe(true)
   })
 

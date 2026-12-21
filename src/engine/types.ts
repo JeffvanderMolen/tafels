@@ -33,6 +33,8 @@ export interface Settings {
   testDate: LocalDate | null
   /** Deelsommen aan zodra de school ermee begint. */
   divisionEnabled: boolean
+  /** Maximaal aantal dagelijkse lessen per dag. */
+  maxLessonsPerDay: number
 }
 
 /** Voortgang van één som in één vorm. */

@@ -6,7 +6,7 @@ import {
   isHardest,
   islandOf,
 } from './facts'
-import { getProgress, isKnown } from './progress'
+import { MAX_BOX, getProgress, isKnown } from './progress'
 import { shuffle, weightedIndex } from './random'
 import type {
   Fact,
@@ -26,8 +26,18 @@ export const MAX_SAME_TABLE_RUN = 3
 export const GAP_FROM_BOX = 2
 /** Vanaf deze doos telt een som als gekend genoeg voor onderhoud. */
 export const MAINTENANCE_FROM_BOX = 3
+/** Aantal gekende sommen dat als onderhoud in een les komt, als er plek is. */
+export const MAINTENANCE_COUNT = 3
 /** Kans dat een keersom uit doos 2 of hoger in een andere vorm wordt gevraagd. */
 export const FORM_VARIETY_CHANCE = 0.3
+
+/** Mag het kind vandaag nog een les doen? Standaard maximaal 10 per dag. */
+export function canStartLesson(
+  lessonsDoneToday: number,
+  settings: Pick<Settings, 'maxLessonsPerDay'>,
+): boolean {
+  return lessonsDoneToday < settings.maxLessonsPerDay
+}
 
 export function itemFor(fact: Fact, form: Form = 'mul'): LessonItem {
   return { factKey: fact.key, form, a: fact.a, b: fact.b }
@@ -79,7 +89,7 @@ function byWeakness(x: DueCandidate, y: DueCandidate): number {
  * 1. sommen die vandaag of eerder terug moesten komen, zwakste eerst;
  * 2. extra herhaling van 7 × 8 en 8 × 7 zolang ze niet gekend zijn;
  * 3. maximaal 3 nieuwe sommen per dag uit het volgende eiland;
- * 4. aanvullen met gekende sommen als onderhoud;
+ * 4. een paar gekende sommen als onderhoud, dan aanvullen met andere geziene sommen;
  * 5. soms een vleksom of deelsom in plaats van de keersom;
  * 6. hussel met regels voor de volgorde.
  */
@@ -130,22 +140,28 @@ export function buildLesson(
     }
   }
 
-  // 4. Onderhoud met gekende sommen.
-  const pool = facts.filter((f) => {
-    const mul = mulOf(f)
-    return mul !== undefined && mul.box >= MAINTENANCE_FROM_BOX && !chosen.has(f.key)
-  })
-  const poolWeights = pool.map((f) => {
-    const mul = mulOf(f)!
-    const daysAway = mul.lastSeenOn ? Math.max(0, daysBetween(mul.lastSeenOn, today)) : 0
-    return factWeight(f, isKnown(mul)) * (1 + daysAway / 7)
-  })
-  while (chosen.size < size && pool.length > 0) {
-    const i = weightedIndex(poolWeights, rng)
-    add(pool[i], 'mul')
-    pool.splice(i, 1)
-    poolWeights.splice(i, 1)
+  // 4. Een paar gekende sommen als onderhoud, daarna aanvullen met andere
+  // sommen die al eens gezien zijn, zwakkere vaker. Zo heeft ook een extra les
+  // op dezelfde dag genoeg sommen.
+  const fill = (minBox: number, limit: number, boxWeight: (box: number) => number) => {
+    const pool = facts.filter((f) => {
+      const mul = mulOf(f)
+      return mul !== undefined && mul.box >= minBox && !chosen.has(f.key)
+    })
+    const weights = pool.map((f) => {
+      const mul = mulOf(f)!
+      const daysAway = mul.lastSeenOn ? Math.max(0, daysBetween(mul.lastSeenOn, today)) : 0
+      return factWeight(f, isKnown(mul)) * boxWeight(mul.box) * (1 + daysAway / 7)
+    })
+    while (chosen.size < limit && pool.length > 0) {
+      const i = weightedIndex(weights, rng)
+      add(pool[i], 'mul')
+      pool.splice(i, 1)
+      weights.splice(i, 1)
+    }
   }
+  fill(MAINTENANCE_FROM_BOX, Math.min(size, chosen.size + MAINTENANCE_COUNT), () => 1)
+  fill(0, size, (box) => MAX_BOX + 1 - box)
 
   // 5. Soms een andere vorm.
   const items = [...chosen.values()].map((item) => {
