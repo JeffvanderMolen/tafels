@@ -31,6 +31,8 @@ export function LessonScreen({ items, onAnswer, onFinish, onQuit }: Props) {
   const [run, setRun] = useState<LessonRun>(() => startRun(items))
   const [input, setInput] = useState('')
   const [feedback, setFeedback] = useState<Feedback | null>(null)
+  // Na de laatste som: niets meer tonen of aannemen terwijl de les wordt opgeslagen.
+  const [finished, setFinished] = useState(false)
   const shownAt = useRef(0)
   const nextButton = useRef<HTMLButtonElement>(null)
 
@@ -45,7 +47,7 @@ export function LessonScreen({ items, onAnswer, onFinish, onQuit }: Props) {
   }, [feedback])
 
   const check = useCallback(() => {
-    if (!current || feedback || input === '') return
+    if (!current || feedback || finished || input === '') return
     const ms = performance.now() - shownAt.current
     const outcome = answerCurrent(run, Number(input), ms, Math.random)
     onAnswer(outcome.answer, outcome.correct)
@@ -56,19 +58,20 @@ export function LessonScreen({ items, onAnswer, onFinish, onQuit }: Props) {
       help: outcome.help,
       praise: PRAISE[Math.floor(Math.random() * PRAISE.length)],
     })
-  }, [current, feedback, input, run, onAnswer])
+  }, [current, feedback, finished, input, run, onAnswer])
 
   const goOn = useCallback(() => {
-    if (!feedback) return
+    if (!feedback || finished) return
     const next = nextItem(run)
     setFeedback(null)
     setInput('')
     if (isFinished(next)) {
+      setFinished(true)
       onFinish({ firstTryCorrect: next.firstTryCorrect, total: next.total, missed: next.missed })
     } else {
       setRun(next)
     }
-  }, [feedback, run, onFinish])
+  }, [feedback, finished, run, onFinish])
 
   const press = useCallback(
     (key: PadKey) => {
@@ -100,7 +103,7 @@ export function LessonScreen({ items, onAnswer, onFinish, onQuit }: Props) {
     return () => removeEventListener('keydown', onKey)
   }, [feedback, goOn, press])
 
-  if (!current) return null
+  if (!current || finished) return null
   const { before, after } = promptParts(current)
   const progress = run.total === 0 ? 0 : (run.done / run.total) * 100
   const answerBox = (

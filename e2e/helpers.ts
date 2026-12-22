@@ -32,7 +32,11 @@ export async function playLessonAllCorrect(page: Page) {
     if (await naarHuis.isVisible()) return
     const q = await currentQuestion(page)
     await typeWithKeyboard(page, q.answer)
-    await page.getByRole('button', { name: 'Verder' }).click()
+    const verder = page.getByRole('button', { name: 'Verder' })
+    await verder.click()
+    // Wacht tot de volgende som of het klaar-scherm echt staat. Anders kan
+    // op een trage machine de oude som nog zichtbaar zijn als de les al klaar is.
+    await expect(verder).toBeHidden()
   }
   throw new Error('De les hield niet op')
 }

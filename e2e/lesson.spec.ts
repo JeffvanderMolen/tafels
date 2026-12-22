@@ -16,6 +16,7 @@ test('een les van 15 sommen met één fout antwoord loopt goed af', async ({ pag
   await expect(status).toContainText('Bijna!')
   await expect(status).toContainText(`Het antwoord is ${wrong.answer}.`)
   await page.getByRole('button', { name: 'Verder' }).click()
+  await expect(page.getByRole('button', { name: 'Verder' })).toBeHidden()
 
   let questionsAfterWrong = 0
   let sawRetry = false
@@ -34,8 +35,11 @@ test('een les van 15 sommen met één fout antwoord loopt goed af', async ({ pag
     if (i % 2 === 0) await typeWithPad(page, q.answer)
     else await typeWithKeyboard(page, q.answer)
     await expect(page.getByRole('status')).not.toContainText('Bijna!')
-    if (i % 2 === 0) await page.getByRole('button', { name: 'Verder' }).click()
+    const verder = page.getByRole('button', { name: 'Verder' })
+    if (i % 2 === 0) await verder.click()
     else await page.keyboard.press('Enter')
+    // Wacht tot de volgende som of het klaar-scherm echt staat.
+    await expect(verder).toBeHidden()
   }
 
   expect(sawRetry).toBe(true)
