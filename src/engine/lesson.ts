@@ -174,7 +174,7 @@ export function buildLesson(
     if (item.form !== primary) return item
     const fact = facts.find((f) => f.key === item.factKey)!
     const others = pkg.allowedForms(fact, progress, settings).filter((f) => f !== primary)
-    if (others.length === 0 || rng() >= FORM_VARIETY_CHANCE) return item
+    if (others.length === 0 || rng() >= (pkg.formVariety ?? FORM_VARIETY_CHANCE)) return item
     return itemFor(fact, others[Math.floor(rng() * others.length)])
   })
 

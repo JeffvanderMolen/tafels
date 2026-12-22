@@ -173,7 +173,10 @@ export function buildTestItems(
     if (last && round.length > 1 && round[0].key === last.factKey) round = [...round.slice(1), round[0]]
     for (const fact of round) {
       if (items.length >= length) break
-      items.push(itemFor(fact, pkg.primaryForm))
+      const forms = pkg.testForms ?? [pkg.primaryForm]
+      // Bij één vorm geen extra toeval, zodat de toets van een pakket met één vorm gelijk blijft.
+      const form = forms.length === 1 ? forms[0] : forms[Math.floor(rng() * forms.length)]
+      items.push(itemFor(fact, form))
     }
   }
   return items

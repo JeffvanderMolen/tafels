@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { helpAfterWrong } from './hints'
 import { allowedForms, buildLesson } from './lesson'
 import { buildTablePractice, buildTestItems, learningPath } from './modes'
-import { DIVISION_1_10, PACKAGES, TABLES_11_12, TABLES_1_10, divisorOf, packageFor } from './packages'
+import { DIVISION_1_10, MIXED_1_10, PACKAGES, TABLES_11_12, TABLES_1_10, divisorOf, packageFor } from './packages'
 import { applyAnswer, getProgress, isKnown, progressKey } from './progress'
 import { seededRng } from './random'
 import { TODAY, record, settings } from './testHelpers'
@@ -223,5 +223,50 @@ describe('pakket Tafels 11 en 12', () => {
     expect(rows.map((r) => r.label)).toEqual(['× 11', '11 ×', '× 12', '12 ×'])
     expect(rows[1].cells[6].key).toBe('mul:11x7')
     expect(rows[2].cells[6].key).toBe('mul:7x12')
+  })
+})
+
+describe('pakket Gemengd keer en delen', () => {
+  const mixed = settings({ packageId: 'gemengd-1-10' })
+
+  it('introduceert nieuwe sommen zoals Tafels 1 t/m 10, als keersom', () => {
+    const lesson = buildLesson({}, mixed, TODAY, seededRng(1))
+    const plain = buildLesson({}, settings(), TODAY, seededRng(1))
+    expect(lesson.map((i) => i.factKey)).toEqual(plain.map((i) => i.factKey))
+    expect(lesson.every((i) => i.form === 'mul')).toBe(true)
+  })
+
+  it('vraagt een som vanaf doos 2 ook als deelsom, zonder dat deelsommen aan staan', () => {
+    const fact = MIXED_1_10.facts(mixed).find((f) => f.key === 'mul:6x9')!
+    expect(allowedForms(fact, mapOf(record(6, 9, { box: 1 })), mixed)).toEqual(['mul'])
+    expect(allowedForms(fact, mapOf(record(6, 9, { box: 2 })), mixed)).toContain('div')
+    expect(mixed.divisionEnabled).toBe(false)
+  })
+
+  it('mengt in een les met bekende sommen keer- en deelsommen', () => {
+    const progress = mapOf(...MIXED_1_10.facts(mixed).map((f) => record(f.a, f.b, { box: 3 })))
+    const forms = new Set<string>()
+    for (let seed = 1; seed <= 5; seed++) {
+      for (const item of buildLesson(progress, mixed, TODAY, seededRng(seed))) forms.add(item.form)
+    }
+    expect(forms.has('mul')).toBe(true)
+    expect(forms.has('div')).toBe(true)
+  })
+
+  it('maakt een toets met keer- en deelsommen door elkaar', () => {
+    const items = buildTestItems({ ...mixed, testCount: 40 }, seededRng(5))
+    const div = items.filter((i) => i.form === 'div').length
+    expect(div).toBeGreaterThan(5)
+    expect(div).toBeLessThan(35)
+    expect(items.every((i) => i.form === 'mul' || i.form === 'div')).toBe(true)
+  })
+
+  it('houdt de toets van Tafels 1 t/m 10 gelijk', () => {
+    const items = buildTestItems({ ...settings(), testCount: 30 }, seededRng(5))
+    expect(items.every((i) => i.form === 'mul')).toBe(true)
+  })
+
+  it('heeft een leerpad: keersommen, deelsommen, toetsklaar', () => {
+    expect(learningPath({}, mixed).map((i) => i.id)).toEqual(['keerGekend', 'deelGekend', 'gemengdToetsklaar'])
   })
 })

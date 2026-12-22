@@ -140,3 +140,25 @@ test('met het pakket Tafels 11 en 12 komen alleen de tafels van 11 en 12', async
     expect(text).toMatch(/\b1[12]\b/)
   }
 })
+
+test('met het pakket Gemengd bevat de toets keer- en deelsommen', async ({ page }) => {
+  await page.goto(FIXTURE_URL)
+  await choosePackage(page, 'Gemengd keer en delen')
+  await page.getByRole('button', { name: 'Leerpad' }).click()
+  await expect(page.getByTestId('island-deelGekend')).toBeVisible()
+  await page.getByRole('button', { name: 'Naar huis' }).click()
+
+  await page.getByRole('button', { name: 'Toets oefenen' }).click()
+  const forms = new Set<string>()
+  const question = page.getByTestId('question')
+  await expect(question).toBeVisible()
+  for (let i = 0; i < 30; i++) {
+    const q = await currentQuestion(page)
+    forms.add(q.form ?? '')
+    const index = await question.getAttribute('data-index')
+    await typeWithKeyboard(page, q.answer)
+    await expect(page.locator(`[data-testid="question"][data-index="${index}"]`)).toHaveCount(0)
+  }
+  expect([...forms].sort()).toEqual(['div', 'mul'])
+  await expect(page.getByTestId('test-score')).toContainText('30')
+})

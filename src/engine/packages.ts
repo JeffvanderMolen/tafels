@@ -65,6 +65,10 @@ export interface PracticePackage {
   compareNew: (x: Fact, y: Fact) => number
   /** Vormen waarin een som gevraagd mag worden. De eerste is altijd de hoofdvorm. */
   allowedForms: (fact: Fact, progress: ProgressMap, settings: PackageSettings) => Form[]
+  /** Kans dat een som in een andere toegestane vorm komt. Standaard 0,3 (5.2 regel 7). */
+  formVariety?: number
+  /** Vormen waarin de toets vraagt. Standaard alleen de hoofdvorm. */
+  testForms?: Form[]
   path: PathStep[]
   /** Naam van één rijtje bij tafel oefenen, bijvoorbeeld `Tafel van 7`. */
   rowLabel: (table: number) => string
@@ -247,6 +251,52 @@ export const DIVISION_1_10: PracticePackage = {
 }
 
 // ---------------------------------------------------------------------------
+// Gemengd keer en delen
+// ---------------------------------------------------------------------------
+
+/** Vanaf deze doos van de keersom komt de som in Gemengd ook als deelsom. */
+export const MIXED_DIV_FROM_BOX = 2
+
+export const MIXED_1_10: PracticePackage = {
+  ...TABLES_1_10,
+  id: 'gemengd-1-10',
+  title: 'Gemengd keer en delen',
+  description: 'Keer- en deelsommen door elkaar, zoals 6 × 9 en 54 : 6. Voor de toetsvoorbereiding.',
+  hasPlacement: false,
+  // Een som komt als deelsom zodra de keersom een beetje zit, ook zonder de schakelaar voor deelsommen.
+  allowedForms: (fact, progress) => {
+    const mul = mulOf(progress, fact)
+    const forms: Form[] = ['mul']
+    if (mul && mul.box >= GAP_FROM_BOX) forms.push('gapRight', 'gapLeft')
+    if (mul && mul.box >= MIXED_DIV_FROM_BOX) forms.push('div')
+    return forms
+  },
+  formVariety: 0.5,
+  testForms: ['mul', 'div'],
+  path: [
+    {
+      id: 'keerGekend',
+      title: 'Keersommen',
+      note: '6 × 9 = …',
+      count: (p, facts) => countKnown(facts, (f) => isKnown(mulOf(p, f))),
+    },
+    {
+      id: 'deelGekend',
+      title: 'Deelsommen',
+      note: '54 : 6 = …',
+      count: (p, facts) => countKnown(facts, (f) => isKnown(getProgress(p, f.key, 'div'))),
+    },
+    {
+      id: 'gemengdToetsklaar',
+      title: 'Toetsklaar',
+      note: 'Keer en delen door elkaar, lekker vlot',
+      count: (p, facts) =>
+        countKnown(facts, (f) => isTestReady(mulOf(p, f)) && isTestReady(getProgress(p, f.key, 'div'))),
+    },
+  ],
+}
+
+// ---------------------------------------------------------------------------
 // Tafels 11 en 12
 // ---------------------------------------------------------------------------
 
@@ -320,7 +370,7 @@ export const TABLES_11_12: PracticePackage = {
   rowQuestion: 'Welke tafel?',
 }
 
-export const PACKAGES: readonly PracticePackage[] = [TABLES_1_10, DIVISION_1_10, TABLES_11_12]
+export const PACKAGES: readonly PracticePackage[] = [TABLES_1_10, DIVISION_1_10, MIXED_1_10, TABLES_11_12]
 
 export const DEFAULT_PACKAGE_ID: PackageId = 'tafels-1-10'
 
