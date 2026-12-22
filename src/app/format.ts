@@ -28,3 +28,8 @@ export function clockText(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000))
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
+
+/** Naam van een profiel, of een nette vervanging als er nog geen naam is. */
+export function profileName(learner: { name: string }, index: number): string {
+  return learner.name.trim() || `Profiel ${index + 1}`
+}

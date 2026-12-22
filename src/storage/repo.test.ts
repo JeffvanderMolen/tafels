@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { applyAnswer, progressKey } from '../engine'
 import { SCHEMA_VERSIONS, latestSchemaVersion } from './db'
 import {
+  MAX_LEARNERS,
+  createLearner,
+  deleteLearner,
   finishSession,
   getMeta,
+  listLearners,
   loadOrCreateLearner,
   loadProgress,
   loadSessions,
+  saveAnswer,
   saveFactProgress,
+  setActiveLearner,
   startSession,
   updateLearner,
   wipeAll,
@@ -103,5 +109,60 @@ describe('schemaVersion en migraties', () => {
     expect(await loadProgress(v2, learner.id)).toEqual(progress)
     expect(await v2.sessions.where('mode').equals('daily').count()).toBe(1)
     expect(((await v2.learners.get(learner.id)) as unknown as Record<string, unknown>).migrated).toBe(true)
+  })
+})
+
+describe('meerdere profielen', () => {
+  const answer = { factKey: 'mul:7x8', form: 'mul' as const, given: 56, ms: 1500, attempt: 1 }
+
+  it('voegt een profiel toe en kiest het actieve profiel', async () => {
+    const db = testDb(freshDbName())
+    const first = await loadOrCreateLearner(db, 1000)
+    const second = (await createLearner(db, ' Sam ', 2000))!
+    expect(second.name).toBe('Sam')
+    expect((await listLearners(db)).map((l) => l.id)).toEqual([first.id, second.id])
+    expect((await loadOrCreateLearner(db, 3000, second.id)).id).toBe(second.id)
+    expect((await loadOrCreateLearner(db, 3000, 'onbekend')).id).toBe(first.id)
+    await setActiveLearner(db, second.id)
+    expect((await getMeta(db)).activeLearnerId).toBe(second.id)
+  })
+
+  it('houdt voortgang per profiel gescheiden', async () => {
+    const db = testDb(freshDbName())
+    const first = await loadOrCreateLearner(db, 1000)
+    const second = (await createLearner(db, 'Sam', 2000))!
+    const progress = applyAnswer({}, answer, '2026-03-02')
+    await saveFactProgress(db, first.id, Object.values(progress))
+    expect(Object.keys(await loadProgress(db, first.id))).toHaveLength(1)
+    expect(await loadProgress(db, second.id)).toEqual({})
+  })
+
+  it('maakt niet meer dan het maximum aan profielen', async () => {
+    const db = testDb(freshDbName())
+    await loadOrCreateLearner(db, 1000)
+    for (let i = 1; i < MAX_LEARNERS; i++) expect(await createLearner(db, `Kind ${i}`, 1000 + i)).not.toBeNull()
+    expect(await createLearner(db, 'Te veel', 9000)).toBeNull()
+    expect(await db.learners.count()).toBe(MAX_LEARNERS)
+  })
+
+  it('verwijdert een profiel met al zijn gegevens, maar nooit het laatste', async () => {
+    const db = testDb(freshDbName())
+    const first = await loadOrCreateLearner(db, 1000)
+    const second = (await createLearner(db, 'Sam', 2000))!
+    await saveFactProgress(db, second.id, Object.values(applyAnswer({}, answer, '2026-03-02')))
+    const session = await startSession(db, second.id, 'daily')
+    await saveAnswer(db, session.id, answer, true)
+    await db.achievements.put({ id: 'b1', learnerId: second.id, code: 'tafel:2', earnedOn: '2026-03-02' })
+    await saveFactProgress(db, first.id, Object.values(applyAnswer({}, answer, '2026-03-02')))
+
+    expect(await deleteLearner(db, second.id)).toBe(true)
+    expect(await db.learners.count()).toBe(1)
+    expect(await loadProgress(db, second.id)).toEqual({})
+    expect(await loadSessions(db, second.id)).toEqual([])
+    expect(await db.answers.count()).toBe(0)
+    expect(await db.achievements.count()).toBe(0)
+    // Het andere profiel blijft onaangeroerd.
+    expect(Object.keys(await loadProgress(db, first.id))).toHaveLength(1)
+    expect(await deleteLearner(db, first.id)).toBe(false)
   })
 })

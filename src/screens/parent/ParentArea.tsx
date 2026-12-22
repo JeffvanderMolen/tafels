@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { profileName } from '../../app/format'
 import { Card, Screen } from '../../components/ui'
 import type { TafelDb } from '../../storage/db'
 import { resetWithRecovery, setupParentCode, unlockWithCode } from '../../storage/parentCode'
@@ -10,6 +11,7 @@ import { CodePad } from './CodePad'
 import { NewCodeFlow } from './NewCodeFlow'
 import { ParentData } from './ParentData'
 import { ParentOverview } from './ParentOverview'
+import { ParentProfiles } from './ParentProfiles'
 import { ParentSettings } from './ParentSettings'
 import { RecoveryNotice } from './RecoveryNotice'
 
@@ -30,6 +32,10 @@ interface Props {
   learner: Learner
   progress: ProgressMap
   sessions: SessionRecord[]
+  learners: Learner[]
+  onAddLearner: (name: string) => Promise<void>
+  onSwitchLearner: (id: string) => Promise<void>
+  onDeleteLearner: (id: string) => Promise<void>
   onLearnerChange: (learner: Learner) => void
   onDataReplaced: () => Promise<void>
   onClose: () => void
@@ -40,7 +46,19 @@ function minutesText(ms: number): string {
   return minutes === 1 ? '1 minuut' : `${minutes} minuten`
 }
 
-export function ParentArea({ db, learner, progress, sessions, onLearnerChange, onDataReplaced, onClose }: Props) {
+export function ParentArea({
+  db,
+  learner,
+  progress,
+  sessions,
+  learners,
+  onAddLearner,
+  onSwitchLearner,
+  onDeleteLearner,
+  onLearnerChange,
+  onDataReplaced,
+  onClose,
+}: Props) {
   const [step, setStep] = useState<Step>({ name: 'loading' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -197,8 +215,20 @@ export function ParentArea({ db, learner, progress, sessions, onLearnerChange, o
               Klaar
             </button>
           </div>
+          {learners.length > 1 && (
+            <p className="text-lg font-semibold text-white" data-testid="parent-profile">
+              Profiel: {profileName(learner, learners.findIndex((l) => l.id === learner.id))}
+            </p>
+          )}
           <ParentOverview progress={progress} sessions={sessions} settings={learner.settings} />
           <ParentSettings db={db} learner={learner} onChange={onLearnerChange} />
+          <ParentProfiles
+            learners={learners}
+            activeId={learner.id}
+            onAdd={onAddLearner}
+            onSwitch={onSwitchLearner}
+            onDelete={onDeleteLearner}
+          />
           <ParentData
             db={db}
             onDataReplaced={onDataReplaced}

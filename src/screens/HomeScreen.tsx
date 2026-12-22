@@ -19,6 +19,8 @@ interface Props {
   needsPlacement: boolean
   onStart: () => void
   onParent: () => void
+  /** Alleen als er meer dan één profiel is. */
+  onSwitchProfile: (() => void) | null
   onPath: () => void
   onTable: () => void
   onTest: () => void
@@ -35,6 +37,7 @@ export function HomeScreen({
   needsPlacement,
   onStart,
   onParent,
+  onSwitchProfile,
   onPath,
   onTable,
   onTest,
@@ -69,11 +72,21 @@ export function HomeScreen({
         <Pill label="Sterren">
           ⭐ <span data-testid="home-stars">{rewards.stars}</span>
         </Pill>
+        {onSwitchProfile && (
+          <button
+            type="button"
+            onClick={onSwitchProfile}
+            aria-label="Wissel van profiel"
+            className="ml-auto min-h-16 rounded-full bg-black/15 px-5 text-lg font-semibold text-white"
+          >
+            Wissel
+          </button>
+        )}
         <button
           type="button"
           onClick={onParent}
           aria-label="Voor ouders"
-          className="ml-auto grid size-16 place-items-center rounded-full bg-black/15 text-white"
+          className={`${onSwitchProfile ? '' : 'ml-auto '}grid size-16 place-items-center rounded-full bg-black/15 text-white`}
         >
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
             <circle cx="12" cy="12" r="3.2" />

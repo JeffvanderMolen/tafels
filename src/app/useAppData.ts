@@ -2,7 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { localDate, type ProgressMap } from '../engine'
 import type { TafelDb } from '../storage/db'
 import { requestPersistenceOnce } from '../storage/persist'
-import { loadAchievements, loadOrCreateLearner, loadProgress, loadSessions, saveFactProgress } from '../storage/repo'
+import {
+  getMeta,
+  listLearners,
+  loadAchievements,
+  loadOrCreateLearner,
+  loadProgress,
+  loadSessions,
+  saveFactProgress,
+} from '../storage/repo'
 import type { Achievement, Learner, SessionRecord } from '../storage/types'
 import { progressFixture } from './devFixtures'
 
@@ -11,6 +19,8 @@ export interface AppData {
   progress: ProgressMap
   sessions: SessionRecord[]
   achievements: Achievement[]
+  /** Alle profielen op deze iPad, oudste eerst. */
+  learners: Learner[]
 }
 
 /** Laadt alles uit IndexedDB en houdt het in React bij. */
@@ -24,7 +34,8 @@ export function useAppData(db: TafelDb) {
   }, [])
 
   const reload = useCallback(async () => {
-    const learner = await loadOrCreateLearner(db)
+    const meta = await getMeta(db)
+    const learner = await loadOrCreateLearner(db, Date.now(), meta.activeLearnerId ?? null)
     let progress = await loadProgress(db, learner.id)
     if (import.meta.env.DEV && Object.keys(progress).length === 0) {
       const fixture = progressFixture(location.search, localDate())
@@ -35,7 +46,8 @@ export function useAppData(db: TafelDb) {
     }
     const sessions = await loadSessions(db, learner.id)
     const achievements = await loadAchievements(db, learner.id)
-    setData({ learner, progress, sessions, achievements })
+    const learners = await listLearners(db)
+    setData({ learner, progress, sessions, achievements, learners })
   }, [db, setData])
 
   useEffect(() => {

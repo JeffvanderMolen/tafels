@@ -25,6 +25,7 @@ function freshMeta(): Meta {
     recoveryHash: null,
     failedAttempts: 0,
     lockedUntil: null,
+    activeLearnerId: null,
   }
 }
 
@@ -60,17 +61,67 @@ export function withDefaults(settings: Partial<AppSettings> | undefined): AppSet
   return { ...defaultAppSettings, ...settings }
 }
 
-/** Geeft het profiel terug, of maakt het aan. In één transactie, zodat er nooit twee ontstaan. */
-export async function loadOrCreateLearner(db: TafelDb, now: number = Date.now()): Promise<Learner> {
+/** Meer profielen dan dit past niet op één iPad-scherm om uit te kiezen. */
+export const MAX_LEARNERS = 4
+
+/** Alle profielen, oudste eerst. */
+export async function listLearners(db: TafelDb): Promise<Learner[]> {
+  const learners = await db.learners.toArray()
+  return learners
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .map((l) => ({ ...l, settings: withDefaults(l.settings) }))
+}
+
+/**
+ * Geeft het actieve profiel terug, of het oudste, of maakt er een aan. In één
+ * transactie, zodat er nooit twee ontstaan.
+ */
+export async function loadOrCreateLearner(
+  db: TafelDb,
+  now: number = Date.now(),
+  activeId: string | null = null,
+): Promise<Learner> {
   return db.transaction('rw', db.learners, async () => {
     const learners = await db.learners.toArray()
     if (learners.length > 0) {
-      const first = learners.sort((a, b) => a.createdAt - b.createdAt)[0]
-      return { ...first, settings: withDefaults(first.settings) }
+      const sorted = learners.sort((a, b) => a.createdAt - b.createdAt)
+      const chosen = sorted.find((l) => l.id === activeId) ?? sorted[0]
+      return { ...chosen, settings: withDefaults(chosen.settings) }
     }
     const learner: Learner = { id: newId(), name: '', settings: defaultAppSettings, createdAt: now }
     await db.learners.put(learner)
     return learner
+  })
+}
+
+/** Nieuw profiel met de standaardinstellingen. Lukt niet boven het maximum. */
+export async function createLearner(db: TafelDb, name: string, now: number = Date.now()): Promise<Learner | null> {
+  return db.transaction('rw', db.learners, async () => {
+    if ((await db.learners.count()) >= MAX_LEARNERS) return null
+    const learner: Learner = { id: newId(), name: name.trim(), settings: defaultAppSettings, createdAt: now }
+    await db.learners.put(learner)
+    return learner
+  })
+}
+
+export async function setActiveLearner(db: TafelDb, id: string): Promise<void> {
+  await updateMeta(db, { activeLearnerId: id })
+}
+
+/**
+ * Verwijder een profiel met al zijn voortgang, sessies, antwoorden en badges.
+ * Het laatste profiel blijft altijd staan.
+ */
+export async function deleteLearner(db: TafelDb, id: string): Promise<boolean> {
+  return db.transaction('rw', [db.learners, db.factProgress, db.sessions, db.answers, db.achievements], async () => {
+    if ((await db.learners.count()) <= 1 || !(await db.learners.get(id))) return false
+    const sessionIds = (await db.sessions.where('learnerId').equals(id).toArray()).map((s) => s.id)
+    await db.answers.where('sessionId').anyOf(sessionIds).delete()
+    await db.sessions.where('learnerId').equals(id).delete()
+    await db.factProgress.where('learnerId').equals(id).delete()
+    await db.achievements.where('learnerId').equals(id).delete()
+    await db.learners.delete(id)
+    return true
   })
 }
 

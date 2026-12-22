@@ -28,11 +28,23 @@ import { HomeScreen } from './screens/HomeScreen'
 import { LessonScreen, type LessonSummary } from './screens/LessonScreen'
 import { ParentArea } from './screens/parent/ParentArea'
 import { PathScreen } from './screens/PathScreen'
+import { ProfilePickScreen } from './screens/ProfilePickScreen'
 import { QuizScreen, type QuizSummary } from './screens/QuizScreen'
 import { PlacementDoneScreen, TestDoneScreen, type TestDoneInfo } from './screens/ResultScreen'
 import { TablePickScreen } from './screens/TablePickScreen'
 import { openDb } from './storage/db'
-import { averageMs, finishSession, newId, saveAchievements, saveAnswer, saveFactProgress, startSession } from './storage/repo'
+import {
+  averageMs,
+  createLearner,
+  deleteLearner,
+  finishSession,
+  newId,
+  saveAchievements,
+  saveAnswer,
+  saveFactProgress,
+  setActiveLearner,
+  startSession,
+} from './storage/repo'
 import type { SessionRecord, TestResult } from './storage/types'
 
 type View =
@@ -45,6 +57,7 @@ type View =
   | { name: 'path' }
   | { name: 'tablePick' }
   | { name: 'parent' }
+  | { name: 'profilePick' }
 
 function App() {
   const db = useMemo(() => openDb(), [])
@@ -254,6 +267,16 @@ function App() {
 
   const home = useCallback(() => setView({ name: 'home' }), [])
 
+  /** Wissel van profiel: alles opnieuw laden voor dat profiel. */
+  const switchLearner = useCallback(
+    async (id: string) => {
+      await setActiveLearner(db, id)
+      setEmptyLesson(false)
+      await reload()
+    },
+    [db, reload],
+  )
+
   if (!data) return null
   const today = localDate()
   const canStart = canStartLesson(lessonsOn(rewards, today), data.learner.settings)
@@ -325,11 +348,34 @@ function App() {
           learner={data.learner}
           progress={data.progress}
           sessions={data.sessions}
-          onLearnerChange={(learner) => setData({ ...data, learner })}
+          learners={data.learners}
+          onAddLearner={async (name) => {
+            await createLearner(db, name)
+            await reload()
+          }}
+          onSwitchLearner={switchLearner}
+          onDeleteLearner={async (id) => {
+            await deleteLearner(db, id)
+            await reload()
+          }}
+          onLearnerChange={(learner) =>
+            setData({ ...data, learner, learners: data.learners.map((l) => (l.id === learner.id ? learner : l)) })
+          }
           onDataReplaced={async () => {
             await reload()
           }}
           onClose={home}
+        />
+      )
+    case 'profilePick':
+      return (
+        <ProfilePickScreen
+          learners={data.learners}
+          activeId={data.learner.id}
+          onPick={(id) => {
+            void switchLearner(id).then(home)
+          }}
+          onHome={home}
         />
       )
     case 'home':
@@ -345,6 +391,7 @@ function App() {
           needsPlacement={needsPlacement}
           onStart={() => void (needsPlacement ? startPlacement() : start())}
           onParent={() => setView({ name: 'parent' })}
+          onSwitchProfile={data.learners.length > 1 ? () => setView({ name: 'profilePick' }) : null}
           onPath={() => setView({ name: 'path' })}
           onTable={() => setView({ name: 'tablePick' })}
           onTest={() => void startTest()}

@@ -79,4 +79,6 @@ export interface Meta {
   failedAttempts: number
   /** Tijdstip (ms) tot wanneer het ouderdeel op slot zit. */
   lockedUntil: number | null
+  /** Het profiel dat nu oefent. Ontbreekt of onbekend: het oudste profiel. */
+  activeLearnerId?: string | null
 }
