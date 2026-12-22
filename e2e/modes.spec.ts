@@ -126,9 +126,13 @@ test('het leerpad toont de eilanden uit het plan', async ({ page }) => {
 })
 
 test('ouderoverzicht met raster, zwakste sommen en toetsresultaten', async ({ page }) => {
+  await page.clock.install()
   await page.goto(FIXTURE_URL)
   await page.getByRole('button', { name: 'Toets oefenen' }).click()
+  // Klok stil tijdens de toets: elk goed antwoord telt als snel, ook op een trage testserver.
+  await page.clock.pauseAt(Date.now() + 60_000)
   await playQuiz(page, (i) => i < 3)
+  await page.clock.resume()
   await page.getByRole('button', { name: 'Naar huis' }).click()
 
   await setupCode(page, '2580')
