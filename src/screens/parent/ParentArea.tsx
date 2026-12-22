@@ -3,11 +3,13 @@ import { Card, Screen } from '../../components/ui'
 import type { TafelDb } from '../../storage/db'
 import { resetWithRecovery, setupParentCode, unlockWithCode } from '../../storage/parentCode'
 import { getMeta } from '../../storage/repo'
-import type { Learner } from '../../storage/types'
+import type { ProgressMap } from '../../engine'
+import type { Learner, SessionRecord } from '../../storage/types'
 import { ChangeCode } from './ChangeCode'
 import { CodePad } from './CodePad'
 import { NewCodeFlow } from './NewCodeFlow'
 import { ParentData } from './ParentData'
+import { ParentOverview } from './ParentOverview'
 import { ParentSettings } from './ParentSettings'
 import { RecoveryNotice } from './RecoveryNotice'
 
@@ -26,6 +28,8 @@ type Step =
 interface Props {
   db: TafelDb
   learner: Learner
+  progress: ProgressMap
+  sessions: SessionRecord[]
   onLearnerChange: (learner: Learner) => void
   onDataReplaced: () => Promise<void>
   onClose: () => void
@@ -36,7 +40,7 @@ function minutesText(ms: number): string {
   return minutes === 1 ? '1 minuut' : `${minutes} minuten`
 }
 
-export function ParentArea({ db, learner, onLearnerChange, onDataReplaced, onClose }: Props) {
+export function ParentArea({ db, learner, progress, sessions, onLearnerChange, onDataReplaced, onClose }: Props) {
   const [step, setStep] = useState<Step>({ name: 'loading' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -193,6 +197,7 @@ export function ParentArea({ db, learner, onLearnerChange, onDataReplaced, onClo
               Klaar
             </button>
           </div>
+          <ParentOverview progress={progress} sessions={sessions} settings={learner.settings} />
           <ParentSettings db={db} learner={learner} onChange={onLearnerChange} />
           <ParentData
             db={db}

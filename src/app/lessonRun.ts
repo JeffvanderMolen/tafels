@@ -59,13 +59,16 @@ export function answerCurrent(run: LessonRun, given: number | null, ms: number, 
   const answered = [...run.answered, item]
 
   if (correct) {
+    // Goed: komt dezelfde som later in de les nog eens voor (zoals bij tafel oefenen),
+    // dan is dat een nieuwe vraag en geen herkansing.
+    const { [key]: _done, ...stillOpen } = attempts
     return {
       correct,
       answer,
       help: null,
       run: {
         ...run,
-        attempts,
+        attempts: stillOpen,
         answered,
         done: run.done + 1,
         firstTryCorrect: run.firstTryCorrect + (attempt === 1 ? 1 : 0),

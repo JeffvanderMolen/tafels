@@ -33,6 +33,9 @@ export const defaultSettings: Settings = {
   testDate: null,
   divisionEnabled: false,
   maxLessonsPerDay: 10,
+  testKind: 'fixed',
+  testCount: 30,
+  testSeconds: 120,
 }
 
 export function progressKey(factKey: string, form: Form): string {

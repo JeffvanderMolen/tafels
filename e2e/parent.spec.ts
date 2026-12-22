@@ -91,7 +91,7 @@ test.describe('oudercode', () => {
     await page.clock.fastForward('04:50')
     await expect(page.getByRole('heading', { name: 'Ouderdeel' })).toBeVisible()
     await page.clock.fastForward('00:15')
-    await expect(page.getByRole('button', { name: 'Start je les' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start de instaptoets' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Voor ouders' }).click()
     await enterCode(page, '2580')
@@ -100,7 +100,7 @@ test.describe('oudercode', () => {
       Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
       document.dispatchEvent(new Event('visibilitychange'))
     })
-    await expect(page.getByRole('button', { name: 'Start je les' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Start de instaptoets' })).toBeVisible()
   })
 })
 

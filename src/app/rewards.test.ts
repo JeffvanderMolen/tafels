@@ -3,6 +3,7 @@ import {
   currentStreak,
   initialRewards,
   lessonsOn,
+  practicedOn,
   recordLesson,
   rewardsFromSessions,
   starsForLesson,
@@ -67,6 +68,21 @@ describe('dagoverzicht', () => {
     s = recordLesson(s, '2026-03-02', result).state
     expect(lessonsOn(s, '2026-03-02')).toBe(2)
     expect(lessonsOn(s, '2026-03-03')).toBe(0)
+  })
+
+  it('telt alleen dagelijkse lessen mee voor de grens per dag', () => {
+    let s = recordLesson(initialRewards, '2026-03-02', { ...result, mode: 'test' }).state
+    s = recordLesson(s, '2026-03-02', { ...result, mode: 'table' }).state
+    s = recordLesson(s, '2026-03-02', { ...result, mode: 'placement' }).state
+    expect(lessonsOn(s, '2026-03-02')).toBe(0)
+    expect(practicedOn(s, '2026-03-02')).toBe(true)
+    s = recordLesson(s, '2026-03-02', { ...result, mode: 'daily' }).state
+    expect(lessonsOn(s, '2026-03-02')).toBe(1)
+  })
+
+  it('laat ook een toets of tafel oefenen het vlammetje branden', () => {
+    const s = recordLesson(initialRewards, '2026-03-02', { ...result, mode: 'test' }).state
+    expect(currentStreak(s, '2026-03-02')).toBe(1)
   })
 
   it('geeft maandag tot en met zondag', () => {

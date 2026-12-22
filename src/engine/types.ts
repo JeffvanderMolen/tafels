@@ -35,7 +35,16 @@ export interface Settings {
   divisionEnabled: boolean
   /** Maximaal aantal dagelijkse lessen per dag. */
   maxLessonsPerDay: number
+  /** Toetsformaat in de toetsmodus: een vast aantal sommen of een tempotoets. */
+  testKind: TestKind
+  /** Aantal sommen bij een toets met een vast aantal. */
+  testCount: number
+  /** Duur van de tempotoets in seconden. */
+  testSeconds: number
 }
+
+/** `fixed`: vast aantal sommen, uitslag in tijd en aantal goed. `timed`: zoveel mogelijk goed binnen de tijd. */
+export type TestKind = 'fixed' | 'timed'
 
 /** Voortgang van één som in één vorm. */
 export interface FactProgress {

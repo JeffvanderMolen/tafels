@@ -122,6 +122,46 @@ export function ParentSettings({
           )}
         </div>
       </Row>
+      <div className="border-t border-line py-3">
+        <span className="font-semibold">Toetsformaat</span>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Chips
+            label="Soort toets"
+            options={[
+              { value: 'fixed' as const, label: 'Vast aantal sommen' },
+              { value: 'timed' as const, label: 'Tempotoets' },
+            ]}
+            value={s.testKind}
+            onPick={(v) => set('testKind', v)}
+          />
+        </div>
+        <div className="mt-3">
+          {s.testKind === 'fixed' ? (
+            <Chips
+              label="Aantal sommen in de toets"
+              options={[20, 30, 40, 50].map((n) => ({ value: n, label: `${n} sommen` }))}
+              value={s.testCount}
+              onPick={(n) => set('testCount', n)}
+            />
+          ) : (
+            <Chips
+              label="Duur van de tempotoets"
+              options={[60, 120, 180].map((sec) => ({ value: sec, label: `${sec / 60} min` }))}
+              value={s.testSeconds}
+              onPick={(sec) => set('testSeconds', sec)}
+            />
+          )}
+        </div>
+        <p className="mt-2 text-sm text-soft">Stel het in zoals de toets op school. Toetsen tellen mee voor de leerdozen.</p>
+      </div>
+      <Row label="Deelsommen">
+        <Chips
+          label="Deelsommen"
+          options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]}
+          value={s.divisionEnabled}
+          onPick={(v) => set('divisionEnabled', v)}
+        />
+      </Row>
       <Row label="Geluid">
         <Chips label="Geluid" options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]} value={s.sound} onPick={(v) => set('sound', v)} />
       </Row>

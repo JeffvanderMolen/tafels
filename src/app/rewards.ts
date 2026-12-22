@@ -1,5 +1,5 @@
 import { addDays, daysBetween } from '../engine'
-import type { LocalDate } from '../engine'
+import type { LocalDate, SessionMode } from '../engine'
 
 export interface DayLog {
   lessons: number
@@ -33,8 +33,14 @@ export function currentStreak(state: RewardState, today: LocalDate): number {
   return daysBetween(state.lastDay, today) <= 1 ? state.streak : 0
 }
 
+/** Aantal dagelijkse lessen op een dag. Daarop telt de grens per dag. */
 export function lessonsOn(state: RewardState, day: LocalDate): number {
   return state.days[day]?.lessons ?? 0
+}
+
+/** Heeft het kind op deze dag al iets geoefend, in welke vorm dan ook? */
+export function practicedOn(state: RewardState, day: LocalDate): boolean {
+  return state.days[day] !== undefined
 }
 
 export function starsForLesson(firstTryCorrect: number, isFirstLessonToday: boolean): number {
@@ -44,6 +50,8 @@ export function starsForLesson(firstTryCorrect: number, isFirstLessonToday: bool
 export interface LessonResult {
   firstTryCorrect: number
   total: number
+  /** Ontbreekt bij oudere sessies: dat waren altijd dagelijkse lessen. */
+  mode?: SessionMode
 }
 
 /** Verwerk een afgeronde les in sterren, vlammetje en dagoverzicht. */
@@ -71,7 +79,7 @@ export function recordLesson(
       days: {
         ...state.days,
         [today]: {
-          lessons: (previous?.lessons ?? 0) + 1,
+          lessons: (previous?.lessons ?? 0) + ((result.mode ?? 'daily') === 'daily' ? 1 : 0),
           firstTryCorrect: (previous?.firstTryCorrect ?? 0) + result.firstTryCorrect,
           total: (previous?.total ?? 0) + result.total,
         },
@@ -94,6 +102,7 @@ export interface FinishedLesson {
   finishedAt: number | null
   firstTryCorrect: number
   total: number
+  mode?: SessionMode
 }
 
 /** Bouw sterren, vlammetje en dagoverzicht opnieuw op uit de opgeslagen sessies. */

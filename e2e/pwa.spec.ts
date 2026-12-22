@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { playLessonAllCorrect } from './helpers'
+import { playQuiz } from './helpers'
 
 const ORIGIN = 'http://localhost:4174'
 
@@ -49,8 +49,8 @@ test('maakt na het laden geen enkele verbinding naar buiten', async ({ page }) =
   })
   await page.goto('./')
   await waitForServiceWorker(page)
-  await page.getByRole('button', { name: 'Start je les' }).click()
-  await playLessonAllCorrect(page)
+  await page.getByRole('button', { name: 'Start de instaptoets' }).click()
+  await playQuiz(page)
   await page.getByRole('button', { name: 'Naar huis' }).click()
   await page.getByRole('button', { name: 'Voor ouders' }).click()
   await expect(page.getByText('Kies een oudercode')).toBeVisible()
@@ -68,9 +68,11 @@ test('werkt volledig offline na de eerste keer openen', async ({ page, context }
   await expect(page.getByRole('heading', { name: 'Hoi!' })).toBeVisible()
   // Het lettertype komt ook uit de cache.
   await expect.poll(() => page.evaluate(() => document.fonts.check('600 20px Fredoka'))).toBe(true)
-  await page.getByRole('button', { name: 'Start je les' }).click()
-  await playLessonAllCorrect(page)
+  await page.getByRole('button', { name: 'Start de instaptoets' }).click()
+  await playQuiz(page)
   await page.getByRole('button', { name: 'Naar huis' }).click()
   await expect(page.getByTestId('home-stars')).not.toHaveText('0')
+  await page.getByRole('button', { name: 'Start je les' }).click()
+  await expect(page.getByTestId('question')).toBeVisible()
   await context.setOffline(false)
 })

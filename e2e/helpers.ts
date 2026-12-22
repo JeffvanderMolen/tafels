@@ -41,6 +41,25 @@ export async function playLessonAllCorrect(page: Page) {
   throw new Error('De les hield niet op')
 }
 
+/**
+ * Speel een toets of instaptoets uit: elke som meteen de volgende, zonder feedback.
+ * `wrong(i)` bepaalt welke antwoorden fout zijn. Stopt als de vragen op zijn.
+ */
+export async function playQuiz(page: Page, wrong: (i: number) => boolean = () => false, max = 60) {
+  const question = page.getByTestId('question')
+  // De toets start pas als de sessie is opgeslagen. Wacht op de eerste som.
+  await expect(question).toBeVisible()
+  for (let i = 0; i < max; i++) {
+    if (!(await question.isVisible())) return i
+    const index = await question.getAttribute('data-index')
+    const q = await currentQuestion(page)
+    await typeWithKeyboard(page, q.answer + (wrong(i) ? 1 : 0))
+    // Wacht tot de volgende som of het einde echt in beeld is.
+    await expect(page.locator(`[data-testid="question"][data-index="${index}"]`)).toHaveCount(0)
+  }
+  return max
+}
+
 /** Voer een oudercode in op het cijferscherm van het ouderdeel. */
 export async function enterCode(page: Page, code: string) {
   for (const digit of code) {

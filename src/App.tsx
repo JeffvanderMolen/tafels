@@ -1,28 +1,47 @@
 import { useCallback, useMemo, useState } from 'react'
-import { currentStreak, lessonsOn, rewardsFromSessions, starsForLesson } from './app/rewards'
+import { compareWithPrevious, testHistory } from './app/overview'
+import { currentStreak, lessonsOn, practicedOn, rewardsFromSessions, starsForLesson } from './app/rewards'
 import { beep, unlockSound } from './app/sound'
 import { useAppData } from './app/useAppData'
 import {
   applyAnswer,
   buildLesson,
+  buildPlacementTest,
+  buildTablePractice,
+  buildTestItems,
   canStartLesson,
+  isCorrectAnswer,
+  learningPath,
   localDate,
+  placementFromSample,
   progressKey,
+  scoreTest,
   type Answer,
   type LessonItem,
+  type ProgressMap,
+  type SessionMode,
 } from './engine'
 import { DoneScreen, type DoneInfo } from './screens/DoneScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import { LessonScreen, type LessonSummary } from './screens/LessonScreen'
 import { ParentArea } from './screens/parent/ParentArea'
+import { PathScreen } from './screens/PathScreen'
+import { QuizScreen, type QuizSummary } from './screens/QuizScreen'
+import { PlacementDoneScreen, TestDoneScreen, type TestDoneInfo } from './screens/ResultScreen'
+import { TablePickScreen } from './screens/TablePickScreen'
 import { openDb } from './storage/db'
 import { averageMs, finishSession, saveAnswer, saveFactProgress, startSession } from './storage/repo'
-import type { SessionRecord } from './storage/types'
+import type { SessionRecord, TestResult } from './storage/types'
 
 type View =
   | { name: 'home' }
-  | { name: 'lesson'; items: LessonItem[]; session: SessionRecord }
-  | { name: 'done'; info: DoneInfo }
+  | { name: 'lesson'; items: LessonItem[]; session: SessionRecord; table: number | null }
+  | { name: 'done'; info: DoneInfo; table: number | null }
+  | { name: 'quiz'; items: LessonItem[]; session: SessionRecord; limitMs: number | null }
+  | { name: 'placementDone' }
+  | { name: 'testDone'; info: TestDoneInfo }
+  | { name: 'path' }
+  | { name: 'tablePick' }
   | { name: 'parent' }
 
 function App() {
@@ -32,6 +51,25 @@ function App() {
   const [emptyLesson, setEmptyLesson] = useState(false)
 
   const rewards = useMemo(() => rewardsFromSessions(data?.sessions ?? []), [data?.sessions])
+  // Nog nooit iets geoefend: eerst de instaptoets. Bestaande voortgang slaat hem over.
+  const needsPlacement =
+    data !== null && Object.keys(data.progress).length === 0 && !data.sessions.some((s) => s.finishedAt !== null)
+
+  const begin = useCallback(
+    async (mode: SessionMode) => {
+      unlockSound()
+      return startSession(db, latest.current!.learner.id, mode)
+    },
+    [db, latest],
+  )
+
+  const startPlacement = useCallback(async () => {
+    const current = latest.current
+    if (!current) return
+    const items = buildPlacementTest(current.learner.settings)
+    const session = await begin('placement')
+    setView({ name: 'quiz', items, session, limitMs: null })
+  }, [latest, begin])
 
   const start = useCallback(async () => {
     const current = latest.current
@@ -39,7 +77,6 @@ function App() {
     const { learner, progress, sessions } = current
     const day = localDate()
     if (!canStartLesson(lessonsOn(rewardsFromSessions(sessions), day), learner.settings)) return
-    unlockSound()
     const items = buildLesson(progress, learner.settings, day)
     if (items.length === 0) {
       setEmptyLesson(true)
@@ -47,58 +84,145 @@ function App() {
       return
     }
     setEmptyLesson(false)
-    const session = await startSession(db, learner.id, 'daily')
-    setView({ name: 'lesson', items, session })
-  }, [db, latest])
+    const session = await begin('daily')
+    setView({ name: 'lesson', items, session, table: null })
+  }, [latest, begin])
 
+  const startTable = useCallback(
+    async (table: number) => {
+      const session = await begin('table')
+      setView({ name: 'lesson', items: buildTablePractice(table), session, table })
+    },
+    [begin],
+  )
+
+  const startTest = useCallback(async () => {
+    const current = latest.current
+    if (!current) return
+    const settings = current.learner.settings
+    const items = buildTestItems(settings)
+    if (items.length === 0) return
+    const session = await begin('test')
+    setView({
+      name: 'quiz',
+      items,
+      session,
+      limitMs: settings.testKind === 'timed' ? settings.testSeconds * 1000 : null,
+    })
+  }, [latest, begin])
+
+  /** Antwoord in een les, bij tafel oefenen of in de toetsmodus: telt mee voor de leerdozen. */
   const onAnswer = useCallback(
-    (session: SessionRecord, answer: Answer, correct: boolean) => {
+    (session: SessionRecord, answer: Answer, correct: boolean, withSound: boolean) => {
       const current = latest.current
       if (!current) return
       const progress = applyAnswer(current.progress, answer, localDate(), current.learner.settings)
       setData({ ...current, progress })
-      if (current.learner.settings.sound) beep(correct)
+      if (withSound && current.learner.settings.sound) beep(correct)
       void saveFactProgress(db, current.learner.id, [progress[progressKey(answer.factKey, answer.form)]])
       void saveAnswer(db, session.id, answer, correct)
     },
     [db, latest, setData],
   )
 
-  const onFinish = useCallback(
-    async (session: SessionRecord, summary: LessonSummary) => {
-      const current = latest.current
-      if (!current) return
-      const before = rewardsFromSessions(current.sessions)
-      const isFirstToday = lessonsOn(before, session.day) === 0
+  /** Sla een afgeronde sessie op en geef de nieuwe stand terug. */
+  const finish = useCallback(
+    async (session: SessionRecord, total: number, firstTryCorrect: number, extra: Partial<SessionRecord> = {}) => {
+      const before = rewardsFromSessions(latest.current!.sessions)
+      const isFirstToday = !practicedOn(before, session.day)
       const finished: SessionRecord = {
         ...session,
         finishedAt: Date.now(),
-        total: summary.total,
-        firstTryCorrect: summary.firstTryCorrect,
+        total,
+        firstTryCorrect,
         avgMs: await averageMs(db, session.id),
-        starsEarned: starsForLesson(summary.firstTryCorrect, isFirstToday),
+        starsEarned: starsForLesson(firstTryCorrect, isFirstToday),
+        ...extra,
       }
       await finishSession(db, finished)
+      const current = latest.current!
       const sessions = [...current.sessions.filter((s) => s.id !== session.id), finished]
-      setData({ ...current, sessions })
-      const after = rewardsFromSessions(sessions)
+      const updated = { ...current, sessions }
+      setData(updated)
+      return { finished, isFirstToday, after: rewardsFromSessions(sessions), updated }
+    },
+    [db, latest, setData],
+  )
+
+  const onLessonFinish = useCallback(
+    async (session: SessionRecord, summary: LessonSummary, table: number | null) => {
+      if (!latest.current) return
+      const { finished, isFirstToday, after, updated } = await finish(session, summary.total, summary.firstTryCorrect)
       setView({
         name: 'done',
+        table,
         info: {
           ...summary,
           starsEarned: finished.starsEarned,
           isFirstToday,
           streak: currentStreak(after, session.day),
-          canPlayAgain: canStartLesson(lessonsOn(after, localDate()), current.learner.settings),
+          canPlayAgain: table !== null || canStartLesson(lessonsOn(after, localDate()), updated.learner.settings),
         },
       })
     },
-    [db, latest, setData],
+    [latest, finish],
+  )
+
+  const onQuizFinish = useCallback(
+    async (session: SessionRecord, summary: QuizSummary) => {
+      const current = latest.current
+      if (!current) return
+      if (summary.answers.length === 0) {
+        setView({ name: 'home' })
+        return
+      }
+      const score = scoreTest(summary.answers)
+
+      if (session.mode === 'placement') {
+        // Alleen sommen toevoegen die nog geen voortgang hebben. Bestaande voortgang blijft.
+        const placed = placementFromSample(
+          summary.answers.map((a) => ({ factKey: a.factKey, given: a.given, ms: a.ms })),
+          current.learner.settings,
+          session.day,
+        )
+        const added: ProgressMap = {}
+        for (const [key, fp] of Object.entries(placed)) if (!current.progress[key]) added[key] = fp
+        await saveFactProgress(db, current.learner.id, Object.values(added))
+        setData({ ...current, progress: { ...current.progress, ...added } })
+        await finish(session, score.answered, score.correct)
+        setView({ name: 'placementDone' })
+        return
+      }
+
+      const settings = current.learner.settings
+      const result: TestResult = {
+        kind: settings.testKind,
+        correct: score.correct,
+        answered: score.answered,
+        durationMs: summary.durationMs,
+      }
+      const earlier = testHistory(current.sessions, settings.testKind)
+      const { finished } = await finish(session, score.answered, score.correct, { test: result })
+      const missed: LessonItem[] = []
+      summary.items.forEach((item, i) => {
+        if (!isCorrectAnswer(item, summary.answers[i].given) && !missed.some((m) => m.factKey === item.factKey)) {
+          missed.push(item)
+        }
+      })
+      setView({
+        name: 'testDone',
+        info: { result, comparison: compareWithPrevious(earlier, result), missed, starsEarned: finished.starsEarned },
+      })
+    },
+    [db, latest, setData, finish],
   )
 
   const home = useCallback(() => setView({ name: 'home' }), [])
 
   if (!data) return null
+  const today = localDate()
+  const canStart = canStartLesson(lessonsOn(rewards, today), data.learner.settings)
+  const startText = !canStart ? 'Morgen weer!' : lessonsOn(rewards, today) > 0 ? 'Nog een rondje' : 'Start je les'
 
   switch (view.name) {
     case 'lesson':
@@ -106,18 +230,57 @@ function App() {
         <LessonScreen
           key={view.session.id}
           items={view.items}
-          onAnswer={(answer, correct) => onAnswer(view.session, answer, correct)}
-          onFinish={(summary) => void onFinish(view.session, summary)}
+          onAnswer={(answer, correct) => onAnswer(view.session, answer, correct, true)}
+          onFinish={(summary) => void onLessonFinish(view.session, summary, view.table)}
           onQuit={home}
         />
       )
-    case 'done':
-      return <DoneScreen info={view.info} onHome={home} onAgain={() => void start()} />
+    case 'done': {
+      const table = view.table
+      return (
+        <DoneScreen info={view.info} onHome={home} onAgain={() => void (table === null ? start() : startTable(table))} />
+      )
+    }
+    case 'quiz': {
+      const session = view.session
+      return (
+        <QuizScreen
+          key={session.id}
+          items={view.items}
+          clock={session.mode === 'test' ? { limitMs: view.limitMs } : null}
+          onAnswer={(answer, correct) => {
+            // De toets telt mee voor de leerdozen. De instaptoets telt pas aan het eind, via de plaatsing.
+            if (session.mode === 'test') onAnswer(session, answer, correct, false)
+            else void saveAnswer(db, session.id, answer, correct)
+          }}
+          onFinish={(summary) => void onQuizFinish(session, summary)}
+          onQuit={home}
+        />
+      )
+    }
+    case 'placementDone':
+      return <PlacementDoneScreen onHome={home} />
+    case 'testDone':
+      return <TestDoneScreen info={view.info} onHome={home} onAgain={() => void startTest()} />
+    case 'path':
+      return (
+        <PathScreen
+          islands={learningPath(data.progress, data.learner.settings)}
+          onHome={home}
+          onStart={() => void start()}
+          canStart={canStart}
+          startText={startText}
+        />
+      )
+    case 'tablePick':
+      return <TablePickScreen tables={data.learner.settings.tables} onPick={(t) => void startTable(t)} onHome={home} />
     case 'parent':
       return (
         <ParentArea
           db={db}
           learner={data.learner}
+          progress={data.progress}
+          sessions={data.sessions}
           onLearnerChange={(learner) => setData({ ...data, learner })}
           onDataReplaced={async () => {
             await reload()
@@ -125,21 +288,23 @@ function App() {
           onClose={home}
         />
       )
-    case 'home': {
-      const today = localDate()
+    case 'home':
       return (
         <HomeScreen
           today={today}
           name={data.learner.name}
           rewards={rewards}
           settings={data.learner.settings}
-          canStart={canStartLesson(lessonsOn(rewards, today), data.learner.settings)}
+          canStart={canStart}
           emptyLesson={emptyLesson}
-          onStart={() => void start()}
+          needsPlacement={needsPlacement}
+          onStart={() => void (needsPlacement ? startPlacement() : start())}
           onParent={() => setView({ name: 'parent' })}
+          onPath={() => setView({ name: 'path' })}
+          onTable={() => setView({ name: 'tablePick' })}
+          onTest={() => void startTest()}
         />
       )
-    }
   }
 }
 

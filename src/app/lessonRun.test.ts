@@ -14,6 +14,21 @@ function correctAnswer(it: LessonItem): number {
 }
 
 describe('een les doorlopen', () => {
+  it('telt een som die bewust twee keer in de les staat niet als herkansing', () => {
+    // Zoals bij tafel oefenen: eerst op volgorde, daarna dezelfde sommen door elkaar.
+    let run = startRun([item(1, 7), item(2, 7), item(2, 7), item(1, 7)])
+    const rng = seededRng(3)
+    const retries: boolean[] = []
+    while (!isFinished(run)) {
+      retries.push(run.isRetry)
+      const outcome = answerCurrent(run, correctAnswer(run.current!), 1500, rng)
+      expect(outcome.answer.attempt).toBe(1)
+      run = nextItem(outcome.run)
+    }
+    expect(retries).toEqual([false, false, false, false])
+    expect(run.firstTryCorrect).toBe(4)
+  })
+
   it('eindigt na alle sommen goed, alles in één keer', () => {
     let run = startRun(items)
     const rng = seededRng(1)

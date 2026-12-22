@@ -1,4 +1,4 @@
-import type { FactProgress, Form, LocalDate, SessionMode, Settings } from '../engine'
+import type { FactProgress, Form, LocalDate, SessionMode, Settings, TestKind } from '../engine'
 
 export interface AppSettings extends Settings {
   sound: boolean
@@ -28,6 +28,16 @@ export interface SessionRecord {
   firstTryCorrect: number
   avgMs: number
   starsEarned: number
+  /** Alleen bij de toetsmodus: de uitslag. Ontbreekt bij oudere sessies en andere modi. */
+  test?: TestResult
+}
+
+export interface TestResult {
+  kind: TestKind
+  correct: number
+  answered: number
+  /** Gebruikte tijd. Bij een tempotoets de duur van de toets. */
+  durationMs: number
 }
 
 export interface AnswerRecord {
