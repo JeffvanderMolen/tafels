@@ -191,3 +191,28 @@ test('met het pakket Tafels 11 t/m 20 kan het kind elke tafel van 11 tot en met 
   await expect(page.getByTestId('island-elfTwaalf')).toHaveAttribute('data-status', 'current')
   await expect(page.getByTestId('island-groteToetsklaar-count')).toHaveText('0 van 200')
 })
+
+test('met het pakket Tafels tot en met 100 komen keer tien en de tafel van 25', async ({ page }) => {
+  await page.goto(FIXTURE_URL)
+  await choosePackage(page, 'Tafels tot en met 100')
+  await page.getByRole('button', { name: 'Start je les' }).click()
+  const q = await currentQuestion(page)
+  // Een van de drie nieuwe sommen: 13 × 10, 10 × 13 of 24 × 10.
+  expect(['13x10', '10x13', '24x10']).toContain(q.key)
+  await typeWithKeyboard(page, q.answer)
+  await expect(page.getByRole('button', { name: 'Verder' })).toBeVisible()
+  await page.getByRole('button', { name: 'Verder' }).click()
+  await page.getByRole('button', { name: 'Stoppen' }).click()
+
+  await page.getByRole('button', { name: 'Tafel oefenen' }).click()
+  await expect(page.getByRole('button', { name: /^Tafel van/ })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Tafel van 25' }).click()
+  await expect(page.getByTestId('sum')).toContainText('1 × 25 =')
+  await page.getByRole('button', { name: 'Stoppen' }).click()
+
+  await page.getByRole('button', { name: 'Voor ouders' }).click()
+  for (const d of '2580') await page.getByRole('button', { name: `Cijfer ${d}` }).click()
+  await page.getByRole('button', { name: 'Bevestig code' }).click()
+  await expect(page.getByTestId('fact-grid').getByRole('button')).toHaveCount(60)
+  await expect(page.getByTestId('fact-grid').getByRole('button', { name: /^10 × 45:/ })).toBeVisible()
+})

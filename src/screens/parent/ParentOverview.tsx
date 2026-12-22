@@ -70,8 +70,8 @@ export function ParentOverview({
           data-testid="fact-grid"
         >
           <div className="self-center text-xs font-semibold text-soft">tafel</div>
-          {pkg.gridColumns.map((label) => (
-            <div key={label} className="text-center font-semibold text-soft">
+          {pkg.gridColumns.map((label, i) => (
+            <div key={i} className="text-center font-semibold text-soft">
               {label}
             </div>
           ))}

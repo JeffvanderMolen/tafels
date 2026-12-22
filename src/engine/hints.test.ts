@@ -119,4 +119,12 @@ describe('5.4 regel 3: vleksom en deelsom verwijzen naar de keersom', () => {
       }
     }
   })
+
+  it('helpt bij grotere getallen: keer tien, 50 en 25', () => {
+    expect(hintFor({ a: 10, b: 45 }, 'mul').text).toBe('10 × 45: zet een 0 achter de 45.')
+    expect(hintFor({ a: 45, b: 10 }, 'mul').text).toBe('45 × 10: zet een 0 achter de 45.')
+    expect(hintFor({ a: 50, b: 6 }, 'mul').text).toBe('50 × 6 is de helft van 100 × 6 = 600.')
+    expect(hintFor({ a: 6, b: 50 }, 'mul').text).toBe('6 × 50 is de helft van 6 × 100 = 600.')
+    expect(hintFor({ a: 25, b: 4 }, 'mul').text).toBe('25 × 4 = 20 × 4 + 5 × 4 = 80 + 20.')
+  })
 })

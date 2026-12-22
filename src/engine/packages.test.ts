@@ -9,6 +9,8 @@ import {
   PACKAGES,
   TABLES_11_12,
   TABLES_11_20,
+  TABLES_TO_100,
+  TIMES_TEN_NUMBERS,
   TABLES_15_20,
   HARD_TABLES_SPEED_BONUS_MS,
   TABLES_1_10,
@@ -354,5 +356,45 @@ describe('pakket Tafels 11 t/m 20', () => {
 
   it('heeft een raster met twee rijen per tafel', () => {
     expect(TABLES_11_20.grid(pkg)).toHaveLength(20)
+  })
+})
+
+describe('pakket Tafels tot en met 100', () => {
+  const pkg = settings({ packageId: 'tafels-tot-100' })
+
+  it('heeft keer tien met getallen tot 100 en de tafels van 25 en 50', () => {
+    const keys = TABLES_TO_100.facts(pkg).map((f) => f.key)
+    expect(keys).toHaveLength(60)
+    expect(new Set(keys).size).toBe(60)
+    expect(keys).toContain('mul:10x45')
+    expect(keys).toContain('mul:45x10')
+    expect(keys).toContain('mul:25x4')
+    expect(keys).toContain('mul:6x50')
+    expect(Math.max(...TABLES_TO_100.facts(pkg).map((f) => f.product))).toBeLessThan(1000)
+  })
+
+  it('begint met keer tien, dan 50, dan 25', () => {
+    const order = [...TABLES_TO_100.facts(pkg)].sort(TABLES_TO_100.compareNew)
+    expect(order.slice(0, 20).every((f) => TABLES_TO_100.islandOf(f) === 'keerTien')).toBe(true)
+    expect(order.slice(20, 40).every((f) => f.a === 50 || f.b === 50)).toBe(true)
+    expect(order.slice(40).every((f) => f.a === 25 || f.b === 25)).toBe(true)
+    const lesson = buildLesson({}, pkg, TODAY, seededRng(1))
+    expect(lesson.map((i) => i.factKey).sort()).toEqual(['mul:10x13', 'mul:13x10', 'mul:24x10'])
+  })
+
+  it('laat bij tafel oefenen alleen 25 en 50 kiezen', () => {
+    expect(TABLES_TO_100.tables(pkg)).toEqual([25, 50])
+  })
+
+  it('heeft een leerpad en een raster met keer tien', () => {
+    expect(learningPath({}, pkg).map((i) => [i.id, i.total])).toEqual([
+      ['keerTien', 20],
+      ['vijftig', 20],
+      ['vijfentwintig', 20],
+      ['groteToetsklaar', 60],
+    ])
+    const rows = TABLES_TO_100.grid(pkg)
+    expect(rows.map((r) => r.label)).toEqual(['10 ×', '× 10', '× 50', '50 ×', '× 25', '25 ×'])
+    expect(rows[0].cells.map((c) => c.b)).toEqual([...TIMES_TEN_NUMBERS])
   })
 })

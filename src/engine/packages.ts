@@ -308,7 +308,14 @@ interface TableGroup {
   title: string
   note: string
   tables: number[]
+  /**
+   * Alleen keer tien met deze getallen (10 × 45 en 45 × 10) in plaats van de hele
+   * tafel. Zo'n groep staat niet bij tafel oefenen.
+   */
+  timesTenOnly?: boolean
 }
+
+const timesTenFacts = (numbers: readonly number[]) => numbers.flatMap((n) => [makeFact(10, n), makeFact(n, 10)])
 
 const bigFactorOf = (fact: Pick<Fact, 'a' | 'b'>) => (fact.a > 10 ? fact.a : fact.b)
 
@@ -324,9 +331,15 @@ function bigTablesPackage(config: {
   groups: TableGroup[]
   readyNote: string
   speedBonusMs?: number
+  /** Kopjes boven het raster. Standaard 1 tot en met 10. */
+  gridColumns?: string[]
 }): PracticePackage {
   const order = config.groups.flatMap((g) => g.tables)
   const all = [...order].sort((x, y) => x - y)
+  const whole = config.groups.filter((g) => !g.timesTenOnly).flatMap((g) => g.tables).sort((x, y) => x - y)
+  const timesTen = config.groups.filter((g) => g.timesTenOnly).flatMap((g) => g.tables)
+  const allFacts = () =>
+    timesTen.length === 0 ? factsFor({ tables: all }) : [...timesTenFacts(timesTen), ...factsFor({ tables: whole })]
   const groupOf = (fact: Fact) => config.groups.find((g) => g.tables.includes(bigFactorOf(fact)))!
   return {
     id: config.id,
@@ -334,9 +347,9 @@ function bigTablesPackage(config: {
     description: config.description,
     primaryForm: 'mul',
     hasPlacement: false,
-    tables: () => [...all],
+    tables: () => [...whole],
     tablesChoosable: false,
-    facts: () => factsFor({ tables: all }),
+    facts: allFacts,
     islandOf: (fact) => groupOf(fact).id,
     compareNew: (x, y) =>
       order.indexOf(bigFactorOf(x)) - order.indexOf(bigFactorOf(y)) ||
@@ -350,8 +363,23 @@ function bigTablesPackage(config: {
       return forms
     },
     speedBonusMs: config.speedBonusMs,
-    grid: () =>
-      order.flatMap((t) => [
+    grid: () => [
+      ...(timesTen.length === 0
+        ? []
+        : [
+            {
+              label: '10 ×',
+              cells: timesTen.map((n) => ({ a: 10, b: n, key: factKey(10, n), on: true })),
+            },
+            {
+              label: '× 10',
+              cells: timesTen.map((n) => ({ a: n, b: 10, key: factKey(n, 10), on: true })),
+            },
+          ]),
+      ...config.groups
+        .filter((g) => !g.timesTenOnly)
+        .flatMap((g) => g.tables)
+        .flatMap((t) => [
         {
           label: `× ${t}`,
           cells: Array.from({ length: 10 }, (_, i) => ({ a: i + 1, b: t, key: factKey(i + 1, t), on: true })),
@@ -361,7 +389,8 @@ function bigTablesPackage(config: {
           cells: Array.from({ length: 10 }, (_, i) => ({ a: t, b: i + 1, key: factKey(t, i + 1), on: true })),
         },
       ]),
-    gridColumns: Array.from({ length: 10 }, (_, i) => String(i + 1)),
+    ],
+    gridColumns: config.gridColumns ?? Array.from({ length: 10 }, (_, i) => String(i + 1)),
     showsNewTen: false,
     path: [
       ...config.groups.map(
@@ -444,6 +473,27 @@ export const TABLES_11_20 = bigTablesPackage({
   speedBonusMs: HARD_TABLES_SPEED_BONUS_MS,
 })
 
+// ---------------------------------------------------------------------------
+// Tafels tot en met 100
+// ---------------------------------------------------------------------------
+
+/** Getallen voor keer tien: van alles wat tot 100, zonder 25 en 50 (die hebben een eigen eiland). */
+export const TIMES_TEN_NUMBERS: readonly number[] = [13, 24, 36, 45, 57, 62, 75, 88, 91, 99]
+
+export const TABLES_TO_100 = bigTablesPackage({
+  id: 'tafels-tot-100',
+  title: 'Tafels tot en met 100',
+  description: 'Rekenen met grotere getallen: 10 × 45, 50 × 6 en 25 × 4. Verdieping, met splitsen als hulp.',
+  groups: [
+    { id: 'keerTien', title: 'Keer tien', note: '10 × 45: zet een 0 achter de 45', tables: [...TIMES_TEN_NUMBERS], timesTenOnly: true },
+    { id: 'vijftig', title: 'De tafel van 50', note: '50 × 6 is de helft van 100 × 6', tables: [50] },
+    { id: 'vijfentwintig', title: 'De tafel van 25', note: '25 × 4 = 100, vier kwartjes is een euro', tables: [25] },
+  ],
+  readyNote: 'Alles door elkaar, lekker vlot',
+  speedBonusMs: HARD_TABLES_SPEED_BONUS_MS,
+  gridColumns: Array.from({ length: 10 }, () => ''),
+})
+
 export const PACKAGES: readonly PracticePackage[] = [
   TABLES_1_10,
   DIVISION_1_10,
@@ -451,6 +501,7 @@ export const PACKAGES: readonly PracticePackage[] = [
   TABLES_11_12,
   TABLES_15_20,
   TABLES_11_20,
+  TABLES_TO_100,
 ]
 
 export const DEFAULT_PACKAGE_ID: PackageId = 'tafels-1-10'

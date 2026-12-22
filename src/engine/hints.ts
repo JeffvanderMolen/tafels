@@ -15,8 +15,12 @@ function bigHint(big: number, small: number, bigFirst: boolean): Hint {
   if (units === 0) {
     const times = tens / 10
     const via = bigFirst ? `10 × ${small}` : `${small} × 10`
-    const word = times === 2 ? 'het dubbele' : `${times} keer`
-    return { kind: 'split', text: `${sum} is ${word} van ${via} = ${10 * small}.` }
+    if (times === 5) {
+      const hundred = bigFirst ? `100 × ${small}` : `${small} × 100`
+      return { kind: 'split', text: `${sum} is de helft van ${hundred} = ${100 * small}.` }
+    }
+    const word = times === 2 ? 'het dubbele van' : `${times} keer`
+    return { kind: 'split', text: `${sum} is ${word} ${via} = ${10 * small}.` }
   }
   const text = bigFirst
     ? `${sum} = ${tens} × ${small} + ${units} × ${small} = ${tens * small} + ${units * small}.`
