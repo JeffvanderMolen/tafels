@@ -5,7 +5,7 @@ test('wie een hele tafel kent, krijgt een badge die blijft', async ({ page }) =>
   await page.goto('./?fixture=bijna-badge')
   await expect(page.getByText('Ken je een hele tafel? Dan krijg je een badge.')).toBeVisible()
 
-  // Tafel van 1 oefenen: 1 × 1 was de laatste som die nog niet gekend was.
+  // De tafel van 1 is gekend. Na de eerstvolgende les komt de badge.
   await page.getByRole('button', { name: 'Tafel oefenen' }).click()
   await page.getByRole('button', { name: 'Tafel van 1', exact: true }).click()
   await playLessonAllCorrect(page)

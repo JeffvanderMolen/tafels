@@ -3,7 +3,8 @@ import { addDays, factKey, progressKey, type LocalDate, type ProgressMap } from 
 /**
  * Verzonnen voortgang voor ontwikkeling en schermtests, alleen in de dev-server.
  * `?fixture=alles-aan-de-beurt` zet alle 100 sommen in doos 3, vandaag aan de beurt.
- * `?fixture=bijna-badge` zet de tafel van 1 op gekend, behalve 1 × 1.
+ * `?fixture=bijna-badge` zet de hele tafel van 1 op gekend, nog zonder badge.
+ * De badge komt bij de eerstvolgende afgeronde les, hoe snel er ook geantwoord wordt.
  */
 export function progressFixture(search: string, today: LocalDate): ProgressMap | null {
   const name = new URLSearchParams(search).get('fixture')
@@ -42,7 +43,7 @@ function almostBadge(today: LocalDate): ProgressMap {
       progress[progressKey(key, 'mul')] = {
         factKey: key,
         form: 'mul',
-        box: tableOne && key !== 'mul:1x1' ? 4 : 3,
+        box: tableOne ? 4 : 3,
         seen: 4,
         wrong: 0,
         correctStreak: 4,
