@@ -27,6 +27,9 @@ export async function typeWithKeyboard(page: Page, value: number) {
 /** Speel een hele les uit met alleen goede antwoorden. */
 export async function playLessonAllCorrect(page: Page) {
   const naarHuis = page.getByRole('button', { name: 'Naar huis' })
+  // Eerst wachten tot de les echt begonnen is. Het kiesscherm van tafel oefenen
+  // heeft ook een knop Naar huis, en op een trage machine staat dat nog even in beeld.
+  await expect(page.getByTestId('question')).toBeVisible()
   for (let i = 0; i < 40; i++) {
     await expect(page.getByTestId('question').or(naarHuis)).toBeVisible()
     if (await naarHuis.isVisible()) return
