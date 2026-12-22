@@ -10,7 +10,7 @@ import {
 import { TABLES, latestSchemaVersion, type TafelDb } from './db'
 import type { Achievement, AnswerRecord, AppSettings, Learner, Meta, SessionRecord } from './types'
 
-export const defaultAppSettings: AppSettings = { ...defaultSettings, sound: true, restDays: [] }
+export const defaultAppSettings: AppSettings = { ...defaultSettings, sound: true, restDays: [], readAloud: false }
 
 export function newId(): string {
   return crypto.randomUUID()

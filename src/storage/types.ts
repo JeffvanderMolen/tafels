@@ -4,6 +4,8 @@ export interface AppSettings extends Settings {
   sound: boolean
   /** Rustdagen (ziek of vrij), door de ouder gekozen. Het vlammetje gaat er niet door uit. */
   restDays: LocalDate[]
+  /** De som voorlezen met een stem op de iPad zelf. */
+  readAloud: boolean
 }
 
 export interface Learner {

@@ -291,6 +291,7 @@ function App() {
           onAnswer={(answer, correct) => onAnswer(view.session, answer, correct, true)}
           onFinish={(summary) => void onLessonFinish(view.session, summary, view.table)}
           onQuit={home}
+          readAloud={data.learner.settings.readAloud}
         />
       )
     case 'done': {

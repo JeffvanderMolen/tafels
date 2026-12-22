@@ -206,6 +206,18 @@ export function ParentSettings({
           Ziek of een vrije dag? Kies de dag als rustdag. Het vlammetje gaat dan niet uit, maar telt de dag ook niet mee.
         </p>
       </div>
+      <Row label="Som voorlezen">
+        <Chips
+          label="Som voorlezen"
+          options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]}
+          value={s.readAloud ?? false}
+          onPick={(v) => set('readAloud', v)}
+        />
+      </Row>
+      <p className="-mt-2 pb-2 text-sm text-soft">
+        Leest elke som voor in de les, met een knop om hem nog eens te horen. Dat gebeurt met een Nederlandse stem
+        op de iPad zelf. Is die er niet, dan blijft het stil.
+      </p>
       <Row label="Geluid">
         <Chips label="Geluid" options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]} value={s.sound} onPick={(v) => set('sound', v)} />
       </Row>

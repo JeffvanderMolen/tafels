@@ -1,3 +1,4 @@
+import { speak, spokenSum } from '../app/speech'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Answer, LessonItem, WrongAnswerHelp } from '../engine'
 import { answerCurrent, isFinished, nextItem, startRun, type LessonRun } from '../app/lessonRun'
@@ -25,9 +26,11 @@ interface Props {
   onAnswer: (answer: Answer, correct: boolean) => void
   onFinish: (summary: LessonSummary) => void
   onQuit: () => void
+  /** Lees elke som voor, met een knop om hem nog een keer te horen. */
+  readAloud?: boolean
 }
 
-export function LessonScreen({ items, onAnswer, onFinish, onQuit }: Props) {
+export function LessonScreen({ items, onAnswer, onFinish, onQuit, readAloud = false }: Props) {
   const [run, setRun] = useState<LessonRun>(() => startRun(items))
   const [input, setInput] = useState('')
   const [feedback, setFeedback] = useState<Feedback | null>(null)
@@ -41,6 +44,15 @@ export function LessonScreen({ items, onAnswer, onFinish, onQuit }: Props) {
   useEffect(() => {
     shownAt.current = performance.now()
   }, [current, run.answered.length])
+
+  // Voorlezen bij elke nieuwe som, één keer per som.
+  const spokenFor = useRef<string | null>(null)
+  useEffect(() => {
+    const id = current ? `${current.factKey}-${current.form}-${run.answered.length}` : null
+    if (!readAloud || !current || finished || spokenFor.current === id) return
+    spokenFor.current = id
+    speak(spokenSum(current))
+  }, [readAloud, current, run.answered.length, finished])
 
   useEffect(() => {
     if (feedback) nextButton.current?.focus()
@@ -137,6 +149,16 @@ export function LessonScreen({ items, onAnswer, onFinish, onQuit }: Props) {
         >
           <i className="block h-full rounded-full bg-sun transition-[width] duration-300" style={{ width: `${progress}%` }} />
         </div>
+        {readAloud && (
+          <button
+            type="button"
+            onClick={() => speak(spokenSum(current))}
+            aria-label="Lees de som voor"
+            className="grid size-16 shrink-0 place-items-center rounded-full bg-black/15 text-2xl text-white"
+          >
+            🔊
+          </button>
+        )}
         <div className="rounded-full bg-black/15 px-4 py-2 text-lg font-semibold text-white" data-testid="count">
           {run.done}/{run.total}
         </div>
