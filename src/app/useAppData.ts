@@ -2,14 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { localDate, type ProgressMap } from '../engine'
 import type { TafelDb } from '../storage/db'
 import { requestPersistenceOnce } from '../storage/persist'
-import { loadOrCreateLearner, loadProgress, loadSessions, saveFactProgress } from '../storage/repo'
-import type { Learner, SessionRecord } from '../storage/types'
+import { loadAchievements, loadOrCreateLearner, loadProgress, loadSessions, saveFactProgress } from '../storage/repo'
+import type { Achievement, Learner, SessionRecord } from '../storage/types'
 import { progressFixture } from './devFixtures'
 
 export interface AppData {
   learner: Learner
   progress: ProgressMap
   sessions: SessionRecord[]
+  achievements: Achievement[]
 }
 
 /** Laadt alles uit IndexedDB en houdt het in React bij. */
@@ -33,7 +34,8 @@ export function useAppData(db: TafelDb) {
       }
     }
     const sessions = await loadSessions(db, learner.id)
-    setData({ learner, progress, sessions })
+    const achievements = await loadAchievements(db, learner.id)
+    setData({ learner, progress, sessions, achievements })
   }, [db, setData])
 
   useEffect(() => {

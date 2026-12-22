@@ -1,4 +1,5 @@
 import { fullSum } from '../app/format'
+import { NewBadges } from '../components/Badge'
 import { Confetti } from '../components/Confetti'
 import { Star } from '../components/Mascot'
 import { BigButton, Card, Screen } from '../components/ui'
@@ -12,6 +13,8 @@ export interface DoneInfo {
   isFirstToday: boolean
   missed: LessonItem[]
   canPlayAgain: boolean
+  /** Tafels die in deze les een badge opleverden. */
+  newBadges?: number[]
 }
 
 export function DoneScreen({
@@ -49,6 +52,8 @@ export function DoneScreen({
           <Stat value={`🔥 ${info.streak}`} label={info.streak === 1 ? 'dag op rij' : 'dagen op rij'} testId="streak" />
         </div>
       </div>
+
+      <NewBadges tables={info.newBadges ?? []} />
 
       {info.missed.length > 0 && (
         <Card>

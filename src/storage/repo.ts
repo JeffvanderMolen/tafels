@@ -8,7 +8,7 @@ import {
   type SessionMode,
 } from '../engine'
 import { TABLES, latestSchemaVersion, type TafelDb } from './db'
-import type { AnswerRecord, AppSettings, Learner, Meta, SessionRecord } from './types'
+import type { Achievement, AnswerRecord, AppSettings, Learner, Meta, SessionRecord } from './types'
 
 export const defaultAppSettings: AppSettings = { ...defaultSettings, sound: true }
 
@@ -123,6 +123,14 @@ export async function finishSession(db: TafelDb, session: SessionRecord): Promis
 export async function loadSessions(db: TafelDb, learnerId: string): Promise<SessionRecord[]> {
   const sessions = await db.sessions.where('learnerId').equals(learnerId).toArray()
   return sessions.sort((a, b) => a.startedAt - b.startedAt)
+}
+
+export async function loadAchievements(db: TafelDb, learnerId: string): Promise<Achievement[]> {
+  return db.achievements.where('learnerId').equals(learnerId).toArray()
+}
+
+export async function saveAchievements(db: TafelDb, achievements: Achievement[]): Promise<void> {
+  await db.achievements.bulkPut(achievements)
 }
 
 export async function averageMs(db: TafelDb, sessionId: string): Promise<number> {

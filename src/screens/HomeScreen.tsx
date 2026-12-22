@@ -1,3 +1,4 @@
+import { Badge } from '../components/Badge'
 import { currentStreak, lessonsOn, practicedOn, weekDays, type RewardState } from '../app/rewards'
 import { Mascot } from '../components/Mascot'
 import { BigButton, Card, Pill, Screen } from '../components/ui'
@@ -10,6 +11,8 @@ interface Props {
   name: string
   rewards: RewardState
   settings: Settings
+  /** Tafels met een badge, klein naar groot. */
+  badges: number[]
   canStart: boolean
   emptyLesson: boolean
   /** Nog niets geoefend: eerst de instaptoets. */
@@ -26,6 +29,7 @@ export function HomeScreen({
   name,
   rewards,
   settings,
+  badges,
   canStart,
   emptyLesson,
   needsPlacement,
@@ -125,6 +129,19 @@ export function HomeScreen({
             )
           })}
         </div>
+      </Card>
+
+      <Card>
+        <h2 className="mb-3 text-[22px] font-bold">Jouw badges</h2>
+        {badges.length === 0 ? (
+          <p className="text-soft">Ken je een hele tafel? Dan krijg je een badge.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2.5" data-testid="badges">
+            {badges.map((t) => (
+              <Badge key={t} table={t} />
+            ))}
+          </div>
+        )}
       </Card>
     </Screen>
   )

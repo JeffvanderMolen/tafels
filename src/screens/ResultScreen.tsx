@@ -1,3 +1,4 @@
+import { NewBadges } from '../components/Badge'
 import type { Comparison } from '../app/overview'
 import { clockText, fullSum } from '../app/format'
 import { Confetti } from '../components/Confetti'
@@ -26,6 +27,8 @@ export interface TestDoneInfo {
   comparison: Comparison
   missed: LessonItem[]
   starsEarned: number
+  /** Tafels die met deze toets een badge opleverden. */
+  newBadges?: number[]
 }
 
 function resultLine(r: TestResult): string {
@@ -69,6 +72,8 @@ export function TestDoneScreen({
           <Stat value={`+${info.starsEarned}`} label="sterren" testId="stars" />
         </div>
       </div>
+
+      <NewBadges tables={info.newBadges ?? []} />
 
       {info.missed.length > 0 && (
         <Card>

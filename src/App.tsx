@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
+import { earnedTables, newBadges } from './app/badges'
 import { compareWithPrevious, testHistory } from './app/overview'
 import { currentStreak, lessonsOn, practicedOn, rewardsFromSessions, starsForLesson } from './app/rewards'
 import { beep, unlockSound } from './app/sound'
@@ -31,7 +32,7 @@ import { QuizScreen, type QuizSummary } from './screens/QuizScreen'
 import { PlacementDoneScreen, TestDoneScreen, type TestDoneInfo } from './screens/ResultScreen'
 import { TablePickScreen } from './screens/TablePickScreen'
 import { openDb } from './storage/db'
-import { averageMs, finishSession, saveAnswer, saveFactProgress, startSession } from './storage/repo'
+import { averageMs, finishSession, newId, saveAchievements, saveAnswer, saveFactProgress, startSession } from './storage/repo'
 import type { SessionRecord, TestResult } from './storage/types'
 
 type View =
@@ -148,9 +149,18 @@ function App() {
       await finishSession(db, finished)
       const current = latest.current!
       const sessions = [...current.sessions.filter((s) => s.id !== session.id), finished]
-      const updated = { ...current, sessions }
+      // Een badge per tafel die nu helemaal gekend is. Eenmaal verdiend blijft hij.
+      const badges = newBadges(current.progress, current.achievements)
+      const earned = badges.map((t) => ({
+        id: newId(),
+        learnerId: current.learner.id,
+        code: `tafel:${t}`,
+        earnedOn: session.day,
+      }))
+      if (earned.length > 0) await saveAchievements(db, earned)
+      const updated = { ...current, sessions, achievements: [...current.achievements, ...earned] }
       setData(updated)
-      return { finished, isFirstToday, after: rewardsFromSessions(sessions), updated }
+      return { finished, isFirstToday, after: rewardsFromSessions(sessions), updated, badges }
     },
     [db, latest, setData],
   )
@@ -158,7 +168,11 @@ function App() {
   const onLessonFinish = useCallback(
     async (session: SessionRecord, summary: LessonSummary, table: number | null) => {
       if (!latest.current) return
-      const { finished, isFirstToday, after, updated } = await finish(session, summary.total, summary.firstTryCorrect)
+      const { finished, isFirstToday, after, updated, badges } = await finish(
+        session,
+        summary.total,
+        summary.firstTryCorrect,
+      )
       setView({
         name: 'done',
         table,
@@ -168,6 +182,7 @@ function App() {
           isFirstToday,
           streak: currentStreak(after, session.day),
           canPlayAgain: table !== null || canStartLesson(lessonsOn(after, localDate()), updated.learner.settings),
+          newBadges: badges,
         },
       })
     },
@@ -209,7 +224,7 @@ function App() {
         packageId: settings.packageId,
       }
       const earlier = testHistory(current.sessions, settings.testKind, settings.packageId)
-      const { finished } = await finish(session, score.answered, score.correct, { test: result })
+      const { finished, badges } = await finish(session, score.answered, score.correct, { test: result })
       const missed: LessonItem[] = []
       summary.items.forEach((item, i) => {
         if (!isCorrectAnswer(item, summary.answers[i].given) && !missed.some((m) => m.factKey === item.factKey)) {
@@ -218,7 +233,13 @@ function App() {
       })
       setView({
         name: 'testDone',
-        info: { result, comparison: compareWithPrevious(earlier, result), missed, starsEarned: finished.starsEarned },
+        info: {
+          result,
+          comparison: compareWithPrevious(earlier, result),
+          missed,
+          starsEarned: finished.starsEarned,
+          newBadges: badges,
+        },
       })
     },
     [db, latest, setData, finish],
@@ -311,6 +332,7 @@ function App() {
           name={data.learner.name}
           rewards={rewards}
           settings={data.learner.settings}
+          badges={earnedTables(data.achievements)}
           canStart={canStart}
           emptyLesson={emptyLesson}
           needsPlacement={needsPlacement}
