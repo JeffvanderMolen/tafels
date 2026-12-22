@@ -13,6 +13,7 @@ import {
   isCorrectAnswer,
   learningPath,
   localDate,
+  packageFor,
   placementFromSample,
   progressKey,
   scoreTest,
@@ -52,8 +53,12 @@ function App() {
 
   const rewards = useMemo(() => rewardsFromSessions(data?.sessions ?? []), [data?.sessions])
   // Nog nooit iets geoefend: eerst de instaptoets. Bestaande voortgang slaat hem over.
+  const pkg = packageFor(data?.learner.settings.packageId)
   const needsPlacement =
-    data !== null && Object.keys(data.progress).length === 0 && !data.sessions.some((s) => s.finishedAt !== null)
+    data !== null &&
+    pkg.hasPlacement &&
+    Object.keys(data.progress).length === 0 &&
+    !data.sessions.some((s) => s.finishedAt !== null)
 
   const begin = useCallback(
     async (mode: SessionMode) => {
@@ -90,10 +95,11 @@ function App() {
 
   const startTable = useCallback(
     async (table: number) => {
+      const form = packageFor(latest.current?.learner.settings.packageId).primaryForm
       const session = await begin('table')
-      setView({ name: 'lesson', items: buildTablePractice(table), session, table })
+      setView({ name: 'lesson', items: buildTablePractice(table, Math.random, form), session, table })
     },
-    [begin],
+    [begin, latest],
   )
 
   const startTest = useCallback(async () => {
@@ -200,8 +206,9 @@ function App() {
         correct: score.correct,
         answered: score.answered,
         durationMs: summary.durationMs,
+        packageId: settings.packageId,
       }
-      const earlier = testHistory(current.sessions, settings.testKind)
+      const earlier = testHistory(current.sessions, settings.testKind, settings.packageId)
       const { finished } = await finish(session, score.answered, score.correct, { test: result })
       const missed: LessonItem[] = []
       summary.items.forEach((item, i) => {
@@ -266,6 +273,7 @@ function App() {
       return (
         <PathScreen
           islands={learningPath(data.progress, data.learner.settings)}
+          packageTitle={pkg.title}
           onHome={home}
           onStart={() => void start()}
           canStart={canStart}
@@ -273,7 +281,15 @@ function App() {
         />
       )
     case 'tablePick':
-      return <TablePickScreen tables={data.learner.settings.tables} onPick={(t) => void startTable(t)} onHome={home} />
+      return (
+        <TablePickScreen
+          tables={data.learner.settings.tables}
+          title={pkg.rowQuestion}
+          rowLabel={pkg.rowLabel}
+          onPick={(t) => void startTable(t)}
+          onHome={home}
+        />
+      )
     case 'parent':
       return (
         <ParentArea

@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest'
+import { helpAfterWrong } from './hints'
+import { allowedForms, buildLesson } from './lesson'
+import { buildTablePractice, buildTestItems, learningPath } from './modes'
+import { DIVISION_1_10, PACKAGES, TABLES_1_10, divisorOf, packageFor } from './packages'
+import { applyAnswer, getProgress, isKnown, progressKey } from './progress'
+import { seededRng } from './random'
+import { TODAY, record, settings } from './testHelpers'
+import type { FactProgress, ProgressMap } from './types'
+
+const mapOf = (...records: FactProgress[]): ProgressMap =>
+  Object.fromEntries(records.map((r) => [progressKey(r.factKey, r.form), r]))
+
+const division = settings({ packageId: 'deelsommen-1-10' })
+
+describe('oefenpakketten', () => {
+  it('heeft Tafels 1 t/m 10 als standaard, ook voor een onbekend of ontbrekend pakket', () => {
+    expect(settings().packageId).toBe('tafels-1-10')
+    expect(packageFor(undefined)).toBe(TABLES_1_10)
+    expect(packageFor('bestaat-niet')).toBe(TABLES_1_10)
+    expect(packageFor('deelsommen-1-10')).toBe(DIVISION_1_10)
+  })
+
+  it('heeft unieke ids en elk pakket een leerpad', () => {
+    expect(new Set(PACKAGES.map((p) => p.id)).size).toBe(PACKAGES.length)
+    for (const p of PACKAGES) expect(p.path.length).toBeGreaterThan(0)
+  })
+
+  it('stelt met Tafels 1 t/m 10 precies dezelfde les samen als zonder pakket', () => {
+    const progress = mapOf(record(7, 8, { box: 1 }), record(2, 3, { box: 4 }))
+    const { packageId: _ignored, ...withoutPackage } = settings()
+    const a = buildLesson(progress, settings({ packageId: 'tafels-1-10' }), TODAY, seededRng(9))
+    const b = buildLesson(progress, withoutPackage as ReturnType<typeof settings>, TODAY, seededRng(9))
+    expect(a).toEqual(b)
+  })
+})
+
+describe('pakket Deelsommen 1 t/m 10', () => {
+  it('vraagt een deelsom als (a × b) : b, dus 56 : 8 is mul:7x8 in de vorm div', () => {
+    const facts = DIVISION_1_10.facts(division)
+    expect(facts).toHaveLength(100)
+    const f = facts.find((x) => x.key === 'mul:7x8')!
+    expect(divisorOf(f)).toBe(8)
+    expect(f.product / divisorOf(f)).toBe(7)
+  })
+
+  it('deelt alleen door de tafels die aan staan', () => {
+    const facts = DIVISION_1_10.facts(settings({ tables: [7] }))
+    expect(facts.map((f) => `${f.product}:${divisorOf(f)}`)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `${(i + 1) * 7}:7`),
+    )
+  })
+
+  it('begint met hoogstens drie nieuwe deelsommen, door 1, 2, 5 of 10', () => {
+    const lesson = buildLesson({}, division, TODAY, seededRng(1))
+    expect(lesson).toHaveLength(3)
+    expect(lesson.every((i) => i.form === 'div')).toBe(true)
+    expect(lesson.every((i) => [1, 2, 5, 10].includes(i.b))).toBe(true)
+  })
+
+  it('begint met delen door 2 en bewaart delen door 1 voor het eind van de basis', () => {
+    const order = [...DIVISION_1_10.facts(division)].sort(DIVISION_1_10.compareNew)
+    expect(order.slice(0, 3).map((f) => `${f.product}:${f.b}`)).toEqual(['2:2', '4:2', '6:2'])
+    expect(order.slice(30, 40).every((f) => f.b === 1)).toBe(true)
+    expect(order[40].b).toBe(3)
+  })
+
+  it('laat delen door 3 en 4 pas komen als delen door 1, 2, 5 en 10 allemaal gezien zijn', () => {
+    const basis = DIVISION_1_10.facts(division).filter((f) => [1, 2, 5, 10].includes(f.b))
+    const seen = mapOf(...basis.map((f) => record(f.a, f.b, { box: 2, dueOn: '2026-03-10' }, 'div')))
+    const lesson = buildLesson(seen, division, TODAY, seededRng(2))
+    const fresh = lesson.filter((i) => !seen[progressKey(i.factKey, 'div')])
+    expect(fresh.length).toBeGreaterThan(0)
+    expect(fresh.every((i) => i.b === 3)).toBe(true)
+  })
+
+  it('zet deelsommen die aan de beurt zijn voorop, zwakste eerst', () => {
+    const progress = mapOf(
+      record(7, 8, { box: 0 }, 'div'),
+      record(6, 7, { box: 2 }, 'div'),
+      record(3, 4, { box: 1, dueOn: '2026-03-20' }, 'div'),
+    )
+    const lesson = buildLesson(progress, settings({ packageId: 'deelsommen-1-10', lessonSize: 2, newPerDay: 0 }), TODAY, seededRng(3))
+    expect(lesson.map((i) => i.factKey).sort()).toEqual(['mul:6x7', 'mul:7x8'])
+  })
+
+  it('telt de voortgang van de keersom niet als voortgang op de deelsom', () => {
+    const mulKnown = mapOf(...DIVISION_1_10.facts(division).map((f) => record(f.a, f.b, { box: 5 })))
+    const lesson = buildLesson(mulKnown, division, TODAY, seededRng(4))
+    expect(lesson).toHaveLength(3)
+    expect(lesson.every((i) => i.form === 'div')).toBe(true)
+  })
+
+  it('vraagt alleen deelsommen, ook als een som al lang gekend is', () => {
+    const fact = DIVISION_1_10.facts(division)[0]
+    const progress = mapOf(record(fact.a, fact.b, { box: 5 }, 'div'), record(fact.a, fact.b, { box: 5 }))
+    expect(allowedForms(fact, progress, division)).toEqual(['div'])
+  })
+
+  it('verwerkt een goed antwoord op de deelsom alleen in de deelsom', () => {
+    const p = applyAnswer({}, { factKey: 'mul:7x8', form: 'div', given: 7, ms: 1500, attempt: 1 }, TODAY)
+    expect(getProgress(p, 'mul:7x8', 'div')!.box).toBe(1)
+    expect(getProgress(p, 'mul:7x8', 'mul')).toBeUndefined()
+  })
+
+  it('geeft bij een fout de hulp via de tafel van de deler', () => {
+    const help = helpAfterWrong({ factKey: 'mul:7x8', form: 'div', a: 7, b: 8 }, 2)
+    expect(help.answer).toBe(7)
+    expect(help.hint).toMatchObject({ kind: 'viaMultiplication' })
+    expect(help.hint?.text).toContain('tafel van 8')
+  })
+
+  it('heeft een eigen leerpad: door 1, 2, 5, 10, dan 3 en 4, dan 6 t/m 9, dan toetsklaar', () => {
+    const path = learningPath({}, division)
+    expect(path.map((i) => i.id)).toEqual(['deelBasis', 'deelDrieVier', 'deelNieuw', 'deelToetsklaar'])
+    expect(path.map((i) => i.total)).toEqual([40, 20, 40, 100])
+    expect(path[0].status).toBe('current')
+  })
+
+  it('kleurt het leerpad met gekende deelsommen', () => {
+    const basis = DIVISION_1_10.facts(division).filter((f) => [1, 2, 5, 10].includes(f.b))
+    const path = learningPath(mapOf(...basis.map((f) => record(f.a, f.b, { box: 4 }, 'div'))), division)
+    expect(path[0]).toMatchObject({ status: 'done', known: 40 })
+    expect(path[1].status).toBe('current')
+  })
+
+  it('maakt een toets met alleen deelsommen', () => {
+    const items = buildTestItems({ ...division, testCount: 20 }, seededRng(5))
+    expect(items).toHaveLength(20)
+    expect(items.every((i) => i.form === 'div')).toBe(true)
+  })
+
+  it('oefent één deler: eerst 7 : 7 tot en met 70 : 7, daarna door elkaar', () => {
+    const items = buildTablePractice(7, seededRng(6), DIVISION_1_10.primaryForm)
+    expect(items.slice(0, 10).map((i) => `${i.a * i.b}:${i.b}`)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `${(i + 1) * 7}:7`),
+    )
+    expect(items.every((i) => i.form === 'div')).toBe(true)
+  })
+
+  it('laat bestaande keersom-voortgang ongemoeid als het kind deelsommen oefent', () => {
+    const before = mapOf(record(7, 8, { box: 4 }))
+    const after = applyAnswer(before, { factKey: 'mul:7x8', form: 'div', given: 7, ms: 1500, attempt: 1 }, TODAY)
+    expect(after[progressKey('mul:7x8', 'mul')]).toEqual(before[progressKey('mul:7x8', 'mul')])
+    expect(isKnown(getProgress(after, 'mul:7x8', 'mul'))).toBe(true)
+  })
+})

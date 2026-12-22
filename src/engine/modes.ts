@@ -1,11 +1,10 @@
 import { addDays } from './dates'
-import { factWeight, factsFor, isHardest, isNewTen, islandOf, makeFact, parseFactKey } from './facts'
+import { factWeight, factsFor, isHardest, islandOf, makeFact, parseFactKey } from './facts'
 import { arrange, itemFor } from './lesson'
+import { packageFor } from './packages'
 import {
   BOX_INTERVAL_DAYS,
-  getProgress,
   isCorrectAnswer,
-  isKnown,
   placementFromTest,
   progressKey,
   speedLimitFor,
@@ -154,15 +153,18 @@ export function testLength(settings: Pick<Settings, 'testKind' | 'testCount' | '
 }
 
 /**
- * Gemengde keersommen uit de tafels die aan staan, zoals op de toets. Elke som
- * komt pas terug als alle andere aan de beurt zijn geweest, en nooit twee keer
- * achter elkaar.
+ * Gemengde sommen uit de tafels die aan staan, zoals op de toets, in de hoofdvorm
+ * van het pakket. Elke som komt pas terug als alle andere aan de beurt zijn
+ * geweest, en nooit twee keer achter elkaar.
  */
 export function buildTestItems(
-  settings: Pick<Settings, 'tables' | 'testKind' | 'testCount' | 'testSeconds'>,
+  settings: Pick<Settings, 'tables' | 'testKind' | 'testCount' | 'testSeconds'> & {
+    packageId?: Settings['packageId']
+  },
   rng: Rng = Math.random,
 ): LessonItem[] {
-  const facts = factsFor(settings)
+  const pkg = packageFor(settings.packageId)
+  const facts = pkg.facts(settings)
   const length = testLength(settings)
   const items: LessonItem[] = []
   while (items.length < length && facts.length > 0) {
@@ -171,7 +173,7 @@ export function buildTestItems(
     if (last && round.length > 1 && round[0].key === last.factKey) round = [...round.slice(1), round[0]]
     for (const fact of round) {
       if (items.length >= length) break
-      items.push(itemFor(fact))
+      items.push(itemFor(fact, pkg.primaryForm))
     }
   }
   return items
@@ -199,10 +201,10 @@ export function scoreTest(
 
 /**
  * Eén tafel oefenen: eerst het rijtje op volgorde (1 × 7, 2 × 7, … 10 × 7),
- * daarna dezelfde sommen door elkaar.
+ * daarna dezelfde sommen door elkaar. Bij deelsommen: 7 : 7, 14 : 7, … 70 : 7.
  */
-export function buildTablePractice(table: number, rng: Rng = Math.random): LessonItem[] {
-  const row = Array.from({ length: 10 }, (_, i) => itemFor(makeFact(i + 1, table)))
+export function buildTablePractice(table: number, rng: Rng = Math.random, form: Form = 'mul'): LessonItem[] {
+  const row = Array.from({ length: 10 }, (_, i) => itemFor(makeFact(i + 1, table), form))
   let mixed = shuffle(row, rng)
   // Niet met dezelfde som beginnen als waar het rijtje eindigde.
   if (mixed[0].factKey === row.at(-1)!.factKey) mixed = [...mixed.slice(1), mixed[0]]
@@ -210,14 +212,13 @@ export function buildTablePractice(table: number, rng: Rng = Math.random): Lesso
 }
 
 // ---------------------------------------------------------------------------
-// Leerpad (5.3)
+// Leerpad (5.3), volgens het pakket
 // ---------------------------------------------------------------------------
 
-export type PathIslandId = 'basis' | 'omdraaien' | 'nieuweTien' | 'vleksommen' | 'toetsklaar' | 'deelsommen'
-
 export interface PathIsland {
-  id: PathIslandId
+  id: string
   title: string
+  note: string
   known: number
   total: number
   /** 0..1, voor het inkleuren. */
@@ -225,69 +226,32 @@ export interface PathIsland {
   status: 'done' | 'current' | 'next' | 'off'
 }
 
-export const PATH_TITLES: Record<PathIslandId, string> = {
-  basis: 'Basis herhalen',
-  omdraaien: 'Omdraaien',
-  nieuweTien: 'De nieuwe tien',
-  vleksommen: 'Vleksommen',
-  toetsklaar: 'Toetsklaar',
-  deelsommen: 'Deelsommen',
-}
-
 /** Een eiland is af als bijna alles gekend is. Eén lastige som houdt het pad niet tegen. */
 export const ISLAND_DONE_FRACTION = 0.9
-/** Snelheid (0..1) waarmee een gekende som toetsklaar is. */
-export const TEST_READY_SPEED = 0.7
-
-/** Is deze som klaar voor de toets: gekend en ook vlot? */
-export function isTestReady(fp: FactProgress | undefined): boolean {
-  return isKnown(fp) && fp!.speed >= TEST_READY_SPEED
-}
 
 /**
- * De zes eilanden uit 5.3 met hoeveel er gekend is. Het eerste eiland dat nog
- * niet af is, is het huidige. Deelsommen staan uit tot de ouder ze aanzet.
+ * De eilanden van het pakket met hoeveel er gekend is. Het eerste eiland dat nog
+ * niet af is, is het huidige. Een eiland dat uit staat, telt niet mee.
  */
 export function learningPath(
   progress: ProgressMap,
-  settings: Pick<Settings, 'tables' | 'divisionEnabled'>,
+  settings: Pick<Settings, 'tables' | 'divisionEnabled'> & { packageId?: Settings['packageId'] },
 ): PathIsland[] {
-  const facts = factsFor(settings)
-  const mul = (f: Fact) => getProgress(progress, f.key, 'mul')
-  const count = (list: Fact[], test: (f: Fact) => boolean) => list.filter(test).length
-
-  const basis = facts.filter((f) => islandOf(f) === 'basis')
-  const omdraaien = facts.filter((f) => islandOf(f) === 'omdraaien')
-  const nieuweTien = facts.filter(isNewTen)
-  const gapKnown = (f: Fact) =>
-    isKnown(getProgress(progress, f.key, 'gapRight')) || isKnown(getProgress(progress, f.key, 'gapLeft'))
-
-  const raw: { id: PathIslandId; known: number; total: number; off?: boolean }[] = [
-    { id: 'basis', known: count(basis, (f) => isKnown(mul(f))), total: basis.length },
-    { id: 'omdraaien', known: count(omdraaien, (f) => isKnown(mul(f))), total: omdraaien.length },
-    { id: 'nieuweTien', known: count(nieuweTien, (f) => isKnown(mul(f))), total: nieuweTien.length },
-    { id: 'vleksommen', known: count(facts, gapKnown), total: facts.length },
-    { id: 'toetsklaar', known: count(facts, (f) => isTestReady(mul(f))), total: facts.length },
-    {
-      id: 'deelsommen',
-      known: count(facts, (f) => isKnown(getProgress(progress, f.key, 'div'))),
-      total: facts.length,
-      off: !settings.divisionEnabled,
-    },
-  ]
-
+  const pkg = packageFor(settings.packageId)
+  const facts = pkg.facts(settings)
   let currentFound = false
-  return raw
+  return pkg.path
+    .map((step) => ({ step, ...step.count(progress, facts) }))
     .filter((r) => r.total > 0)
-    .map((r) => {
-      const fraction = r.known / r.total
+    .map(({ step, known, total }) => {
+      const fraction = known / total
       let status: PathIsland['status']
-      if (r.off) status = 'off'
+      if (step.off?.(settings)) status = 'off'
       else if (fraction >= ISLAND_DONE_FRACTION && !currentFound) status = 'done'
       else if (!currentFound) {
         status = 'current'
         currentFound = true
       } else status = 'next'
-      return { id: r.id, title: PATH_TITLES[r.id], known: r.known, total: r.total, fraction, status }
+      return { id: step.id, title: step.title, note: step.note, known, total, fraction, status }
     })
 }

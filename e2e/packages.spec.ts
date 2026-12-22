@@ -1,0 +1,84 @@
+import { expect, test, type Page } from '@playwright/test'
+import { FIXTURE_URL, currentQuestion, playLessonAllCorrect, setupCode, typeWithKeyboard } from './helpers'
+
+/** Kies in het ouderdeel een oefenpakket en ga terug naar huis. */
+async function choosePackage(page: Page, title: string, firstTime = true) {
+  if (firstTime) await setupCode(page, '2580')
+  await page.getByRole('group', { name: 'Oefenpakket' }).getByRole('button', { name: title }).click()
+  await expect(page.getByRole('group', { name: 'Oefenpakket' }).getByRole('button', { name: title })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.getByRole('button', { name: 'Klaar' }).click()
+}
+
+test('met het pakket Deelsommen bestaat de les uit deelsommen', async ({ page }) => {
+  await page.goto(FIXTURE_URL)
+  await choosePackage(page, 'Deelsommen 1 t/m 10')
+
+  await page.getByRole('button', { name: 'Start je les' }).click()
+  // Nog geen deelsommen geoefend: drie nieuwe, door 1, 2, 5 of 10.
+  await expect(page.getByTestId('count')).toHaveText('0/3')
+  for (let i = 0; i < 3; i++) {
+    const q = await currentQuestion(page)
+    expect(q.form).toBe('div')
+    expect([1, 2, 5, 10]).toContain(q.b)
+    await expect(page.getByTestId('sum')).toContainText(`${q.a * q.b} : ${q.b} =`)
+    await typeWithKeyboard(page, q.answer)
+    const verder = page.getByRole('button', { name: 'Verder' })
+    await verder.click()
+    await expect(verder).toBeHidden()
+  }
+  await expect(page.getByTestId('score')).toHaveText('3/3')
+})
+
+test('leerpad, delen oefenen en overzicht volgen het pakket', async ({ page }) => {
+  await page.goto(FIXTURE_URL)
+  await choosePackage(page, 'Deelsommen 1 t/m 10')
+
+  await page.getByRole('button', { name: 'Leerpad' }).click()
+  await expect(page.getByTestId('path-package')).toHaveText('Deelsommen 1 t/m 10')
+  await expect(page.getByTestId('island-deelBasis')).toHaveAttribute('data-status', 'current')
+  await expect(page.getByTestId('island-deelNieuw-count')).toHaveText('0 van 40')
+  await expect(page.getByTestId('island-nieuweTien')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Naar huis' }).click()
+
+  await page.getByRole('button', { name: 'Tafel oefenen' }).click()
+  await expect(page.getByRole('heading', { name: 'Waardoor wil je delen?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Delen door 7' }).click()
+  const first = await currentQuestion(page)
+  expect(first).toMatchObject({ a: 1, b: 7, form: 'div', answer: 1 })
+  await expect(page.getByTestId('sum')).toContainText('7 : 7 =')
+  await page.getByRole('button', { name: 'Stoppen' }).click()
+
+  await page.getByRole('button', { name: 'Voor ouders' }).click()
+  for (const d of '2580') await page.getByRole('button', { name: `Cijfer ${d}` }).click()
+  await page.getByRole('button', { name: 'Bevestig code' }).click()
+  await expect(page.getByTestId('overview-package')).toHaveText('Deelsommen 1 t/m 10')
+  await expect(page.getByTestId('fact-grid').getByRole('button', { name: /^56 : 8:/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Af en toe een deelsom' })).toHaveCount(0)
+})
+
+test('terug naar de tafels: de voortgang van beide pakketten blijft staan', async ({ page }) => {
+  await page.goto(FIXTURE_URL)
+  await choosePackage(page, 'Deelsommen 1 t/m 10')
+  await page.getByRole('button', { name: 'Start je les' }).click()
+  await playLessonAllCorrect(page)
+  await page.getByRole('button', { name: 'Naar huis' }).click()
+
+  await page.getByRole('button', { name: 'Voor ouders' }).click()
+  for (const d of '2580') await page.getByRole('button', { name: `Cijfer ${d}` }).click()
+  await page.getByRole('button', { name: 'Bevestig code' }).click()
+  await expect(page.getByTestId('weakest').locator('li')).toHaveCount(3)
+  await choosePackage(page, 'Tafels 1 t/m 10', false)
+
+  // De tafels gaan verder waar ze waren: alle 100 sommen uit de fixture staan nog klaar.
+  await page.getByRole('button', { name: 'Nog een rondje' }).click()
+  const q = await currentQuestion(page)
+  // Een keersom, soms als vleksom. Geen deelsom meer.
+  expect(['mul', 'gapRight', 'gapLeft']).toContain(q.form)
+  await page.getByRole('button', { name: 'Stoppen' }).click()
+  await page.getByRole('button', { name: 'Leerpad' }).click()
+  await expect(page.getByTestId('path-package')).toHaveText('Tafels 1 t/m 10')
+  await expect(page.getByTestId('island-basis-count')).toHaveText('0 van 36')
+})

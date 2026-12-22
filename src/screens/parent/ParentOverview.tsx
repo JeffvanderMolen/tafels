@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { clockText } from '../../app/format'
 import { factGrid, overviewStats, sumText, testHistory, weakestFacts, type TestAttempt } from '../../app/overview'
 import { Card } from '../../components/ui'
-import type { FactProgress, ProgressMap, TestKind } from '../../engine'
+import { packageFor, type FactProgress, type PackageId, type ProgressMap, type TestKind } from '../../engine'
 import type { AppSettings, SessionRecord } from '../../storage/types'
 
 /** Kleuren per doos, zoals in het prototype. */
@@ -35,15 +35,20 @@ export function ParentOverview({
   settings: AppSettings
 }) {
   const [selected, setSelected] = useState<string | null>(null)
-  const stats = overviewStats(progress, sessions, settings)
-  const grid = factGrid(progress, settings)
-  const weakest = weakestFacts(progress)
-  const selectedFp = selected ? progress[`${selected}#mul`] : undefined
+  const pkg = packageFor(settings.packageId)
+  const form = pkg.primaryForm
+  const stats = overviewStats(progress, sessions, settings, form)
+  const grid = factGrid(progress, settings, form)
+  const weakest = weakestFacts(progress, 10, form)
+  const selectedFp = selected ? progress[`${selected}#${form}`] : undefined
 
   return (
     <>
       <Card>
-        <h2 className="mb-3 text-[22px] font-bold">Overzicht</h2>
+        <h2 className="text-[22px] font-bold">Overzicht</h2>
+        <p className="mb-3 text-sm text-soft" data-testid="overview-package">
+          {pkg.title}
+        </p>
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <Stat value={`${stats.known}/${stats.total}`} label="sommen gekend" testId="stat-known" />
           <Stat value={`${stats.newTenKnown}/${stats.newTenTotal}`} label="van de nieuwe tien" testId="stat-newten" />
@@ -77,7 +82,7 @@ export function ParentOverview({
                     key={cell.key}
                     type="button"
                     onClick={() => setSelected(cell.key === selected ? null : cell.key)}
-                    aria-label={`${sumText(cell.key)}${fp ? `: ${detail(fp)}` : ': nog niet geoefend'}`}
+                    aria-label={`${sumText(cell.key, form)}${fp ? `: ${detail(fp)}` : ': nog niet geoefend'}`}
                     aria-pressed={cell.key === selected}
                     data-box={fp?.box ?? ''}
                     className={`grid aspect-square place-items-center rounded-[7px] text-xs font-semibold ${
@@ -92,7 +97,7 @@ export function ParentOverview({
           ))}
         </div>
         <p className="mt-2 min-h-6 font-semibold" data-testid="fact-detail" aria-live="polite">
-          {selected ? `${sumText(selected)}: ${selectedFp ? detail(selectedFp) : 'nog niet geoefend'}` : ''}
+          {selected ? `${sumText(selected, form)}: ${selectedFp ? detail(selectedFp) : 'nog niet geoefend'}` : ''}
         </p>
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-2 text-sm text-soft">
           <Legend className="bg-[#ffb3ad]" label="Lastig" />
@@ -114,7 +119,7 @@ export function ParentOverview({
           <ol className="divide-y divide-line" data-testid="weakest">
             {weakest.map((fp) => (
               <li key={fp.factKey} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
-                <span className="text-lg font-bold">{sumText(fp.factKey)}</span>
+                <span className="text-lg font-bold">{sumText(fp.factKey, form)}</span>
                 <span className="text-sm text-soft tabular-nums">
                   doos {fp.box} · power {pct(fp.power)} · speed {pct(fp.speed)} · {seconds(fp.avgMs)}
                 </span>
@@ -124,14 +129,14 @@ export function ParentOverview({
         )}
       </Card>
 
-      <TestResults sessions={sessions} />
+      <TestResults sessions={sessions} packageId={pkg.id} />
     </>
   )
 }
 
-function TestResults({ sessions }: { sessions: SessionRecord[] }) {
-  const fixed = testHistory(sessions, 'fixed')
-  const timed = testHistory(sessions, 'timed')
+function TestResults({ sessions, packageId }: { sessions: SessionRecord[]; packageId: PackageId }) {
+  const fixed = testHistory(sessions, 'fixed', packageId)
+  const timed = testHistory(sessions, 'timed', packageId)
   return (
     <Card>
       <h2 className="mb-1 text-[22px] font-bold">Toetsresultaten</h2>

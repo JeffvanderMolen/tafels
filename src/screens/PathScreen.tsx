@@ -2,15 +2,6 @@ import { Mascot } from '../components/Mascot'
 import { BigButton, Screen } from '../components/ui'
 import type { PathIsland } from '../engine'
 
-const NOTE: Record<PathIsland['id'], string> = {
-  basis: '1, 2, 5 en 10, dan 3 en 4',
-  omdraaien: '6 × 4 ken je al als 4 × 6',
-  nieuweTien: '6 × 6 tot en met 9 × 9',
-  vleksommen: '… × 7 = 56',
-  toetsklaar: 'Alles door elkaar, lekker vlot',
-  deelsommen: '56 : 8 = …',
-}
-
 /** Het leerpad uit 5.3: een kronkelend pad met een eiland per stap. */
 export function PathScreen({
   islands,
@@ -18,7 +9,9 @@ export function PathScreen({
   onHome,
   startText,
   canStart,
+  packageTitle,
 }: {
+  packageTitle: string
   islands: PathIsland[]
   onStart: () => void
   onHome: () => void
@@ -28,7 +21,12 @@ export function PathScreen({
   return (
     <Screen>
       <div className="flex items-center justify-between text-white">
-        <h1 className="text-[clamp(30px,5vw,42px)] font-bold">Jouw leerpad</h1>
+        <div>
+          <h1 className="text-[clamp(30px,5vw,42px)] leading-tight font-bold">Jouw leerpad</h1>
+          <p className="text-lg" data-testid="path-package">
+            {packageTitle}
+          </p>
+        </div>
         <button type="button" onClick={onHome} className="min-h-16 rounded-full bg-black/15 px-6 text-lg font-semibold">
           Naar huis
         </button>
@@ -111,7 +109,7 @@ function Island({ island, index, right }: { island: PathIsland; index: number; r
           {statusText}
         </div>
         <h2 className="text-[22px] leading-tight font-bold">{island.title}</h2>
-        <p className="text-[15px] text-soft">{NOTE[island.id]}</p>
+        <p className="text-[15px] text-soft">{island.note}</p>
         <p className="mt-1 font-semibold tabular-nums" data-testid={`island-${island.id}-count`}>
           {island.known} van {island.total}
         </p>

@@ -41,7 +41,12 @@ export interface Settings {
   testCount: number
   /** Duur van de tempotoets in seconden. */
   testSeconds: number
+  /** Het oefenpakket dat het kind nu oefent (fase 6). */
+  packageId: PackageId
 }
+
+/** Oefenpakketten uit hoofdstuk 7. */
+export type PackageId = 'tafels-1-10' | 'deelsommen-1-10'
 
 /** `fixed`: vast aantal sommen, uitslag in tijd en aantal goed. `timed`: zoveel mogelijk goed binnen de tijd. */
 export type TestKind = 'fixed' | 'timed'

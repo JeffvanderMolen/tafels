@@ -36,6 +36,7 @@ export const defaultSettings: Settings = {
   testKind: 'fixed',
   testCount: 30,
   testSeconds: 120,
+  packageId: 'tafels-1-10',
 }
 
 export function progressKey(factKey: string, form: Form): string {

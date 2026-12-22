@@ -1,4 +1,4 @@
-import type { FactProgress, Form, LocalDate, SessionMode, Settings, TestKind } from '../engine'
+import type { FactProgress, Form, LocalDate, PackageId, SessionMode, Settings, TestKind } from '../engine'
 
 export interface AppSettings extends Settings {
   sound: boolean
@@ -38,6 +38,8 @@ export interface TestResult {
   answered: number
   /** Gebruikte tijd. Bij een tempotoets de duur van de toets. */
   durationMs: number
+  /** Het oefenpakket van de toets. Ontbreekt bij toetsen van voor fase 6: dat waren tafels. */
+  packageId?: PackageId
 }
 
 export interface AnswerRecord {

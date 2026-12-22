@@ -1,11 +1,6 @@
 import { daysBetween } from './dates'
-import {
-  compareLearningPath,
-  factWeight,
-  factsFor,
-  isHardest,
-  islandOf,
-} from './facts'
+import { factWeight, isHardest } from './facts'
+import { packageFor } from './packages'
 import { MAX_BOX, getProgress, isKnown } from './progress'
 import { shuffle, weightedIndex } from './random'
 import type {
@@ -22,8 +17,7 @@ import type {
 
 export const MAX_NEW_PER_DAY = 3
 export const MAX_SAME_TABLE_RUN = 3
-/** Vanaf deze doos van de keersom kan een som ook als vleksom komen. */
-export const GAP_FROM_BOX = 2
+export { GAP_FROM_BOX } from './packages'
 /** Vanaf deze doos telt een som als gekend genoeg voor onderhoud. */
 export const MAINTENANCE_FROM_BOX = 3
 /** Aantal gekende sommen dat als onderhoud in een les komt, als er plek is. */
@@ -48,23 +42,18 @@ export function showsTimer(mode: SessionMode): boolean {
   return mode === 'test'
 }
 
-/** Vormen waarin een som gevraagd mag worden (hoofdstuk 4, 5.2 regel 7). */
+/** Vormen waarin een som gevraagd mag worden (hoofdstuk 4, 5.2 regel 7), volgens het pakket. */
 export function allowedForms(
   fact: Fact,
   progress: ProgressMap,
-  settings: Pick<Settings, 'divisionEnabled'>,
+  settings: Pick<Settings, 'divisionEnabled' | 'tables'> & { packageId?: Settings['packageId'] },
 ): Form[] {
-  const mul = getProgress(progress, fact.key, 'mul')
-  const forms: Form[] = ['mul']
-  if (mul && mul.box >= GAP_FROM_BOX) forms.push('gapRight', 'gapLeft')
-  if (settings.divisionEnabled && isKnown(mul)) forms.push('div')
-  return forms
+  return packageFor(settings.packageId).allowedForms(fact, progress, settings)
 }
 
-/** Aantal sommen dat vandaag als nieuwe som uit het leerpad is gekomen. */
-export function newFactsIntroducedOn(progress: ProgressMap, today: LocalDate): number {
-  return Object.values(progress).filter((p) => p.form === 'mul' && p.introducedOn === today)
-    .length
+/** Aantal sommen dat vandaag als nieuwe som uit het leerpad is gekomen, in de hoofdvorm van het pakket. */
+export function newFactsIntroducedOn(progress: ProgressMap, today: LocalDate, form: Form = 'mul'): number {
+  return Object.values(progress).filter((p) => p.form === form && p.introducedOn === today).length
 }
 
 interface DueCandidate {
@@ -99,17 +88,20 @@ export function buildLesson(
   today: LocalDate,
   rng: Rng = Math.random,
 ): LessonItem[] {
+  const pkg = packageFor(settings.packageId)
+  const primary = pkg.primaryForm
   const size = Math.max(1, Math.round(settings.lessonSize))
-  const facts = factsFor(settings)
+  const facts = pkg.facts(settings)
   const chosen = new Map<string, LessonItem>()
   const add = (fact: Fact, form: Form) => chosen.set(fact.key, itemFor(fact, form))
-  const mulOf = (fact: Fact) => getProgress(progress, fact.key, 'mul')
+  // De leerdozen van het pakket tellen op de hoofdvorm: de keersom, of de deelsom bij delen.
+  const mulOf = (fact: Fact) => getProgress(progress, fact.key, primary)
 
   // 1. Sommen die aan de beurt zijn.
   const due: DueCandidate[] = []
   for (const fact of facts) {
     const weight = factWeight(fact, isKnown(mulOf(fact)))
-    for (const form of allowedForms(fact, progress, settings)) {
+    for (const form of pkg.allowedForms(fact, progress, settings)) {
       const record = getProgress(progress, fact.key, form)
       if (record && record.dueOn <= today) due.push({ fact, form, record, weight })
     }
@@ -123,20 +115,20 @@ export function buildLesson(
   // 2. Vaste extra herhaling voor de lastigste som.
   for (const fact of facts.filter(isHardest)) {
     const mul = mulOf(fact)
-    if (mul && !isKnown(mul) && !chosen.has(fact.key) && chosen.size < size) add(fact, 'mul')
+    if (mul && !isKnown(mul) && !chosen.has(fact.key) && chosen.size < size) add(fact, primary)
   }
 
   // 3. Nieuwe sommen uit het volgende eiland.
   const newAllowed = Math.max(
     0,
-    Math.min(MAX_NEW_PER_DAY, settings.newPerDay) - newFactsIntroducedOn(progress, today),
+    Math.min(MAX_NEW_PER_DAY, settings.newPerDay) - newFactsIntroducedOn(progress, today, primary),
   )
-  const unseen = facts.filter((f) => !mulOf(f)).sort(compareLearningPath)
+  const unseen = facts.filter((f) => !mulOf(f)).sort(pkg.compareNew)
   if (unseen.length > 0 && newAllowed > 0) {
-    const island = islandOf(unseen[0])
-    for (const fact of unseen.filter((f) => islandOf(f) === island).slice(0, newAllowed)) {
+    const island = pkg.islandOf(unseen[0])
+    for (const fact of unseen.filter((f) => pkg.islandOf(f) === island).slice(0, newAllowed)) {
       if (chosen.size >= size) break
-      add(fact, 'mul')
+      add(fact, primary)
     }
   }
 
@@ -155,7 +147,7 @@ export function buildLesson(
     })
     while (chosen.size < limit && pool.length > 0) {
       const i = weightedIndex(weights, rng)
-      add(pool[i], 'mul')
+      add(pool[i], primary)
       pool.splice(i, 1)
       weights.splice(i, 1)
     }
@@ -165,9 +157,9 @@ export function buildLesson(
 
   // 5. Soms een andere vorm.
   const items = [...chosen.values()].map((item) => {
-    if (item.form !== 'mul') return item
+    if (item.form !== primary) return item
     const fact = facts.find((f) => f.key === item.factKey)!
-    const others = allowedForms(fact, progress, settings).filter((f) => f !== 'mul')
+    const others = pkg.allowedForms(fact, progress, settings).filter((f) => f !== primary)
     if (others.length === 0 || rng() >= FORM_VARIETY_CHANCE) return item
     return itemFor(fact, others[Math.floor(rng() * others.length)])
   })

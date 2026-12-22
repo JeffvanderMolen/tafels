@@ -6,6 +6,8 @@ import {
   isNewTen,
   makeFact,
   type FactProgress,
+  type Form,
+  type PackageId,
   type ProgressMap,
   type Settings,
   type TestKind,
@@ -25,7 +27,7 @@ export interface GridCell {
  * Raster van alle keersommen zoals in het prototype: een rij per tafel t,
  * met 1 × t tot en met 10 × t.
  */
-export function factGrid(progress: ProgressMap, settings: Pick<Settings, 'tables'>): GridCell[][] {
+export function factGrid(progress: ProgressMap, settings: Pick<Settings, 'tables'>, form: Form = 'mul'): GridCell[][] {
   return Array.from({ length: 10 }, (_, row) => {
     const t = row + 1
     return Array.from({ length: 10 }, (_, col) => {
@@ -36,7 +38,7 @@ export function factGrid(progress: ProgressMap, settings: Pick<Settings, 'tables
         b: t,
         key,
         on: settings.tables.includes(t) || settings.tables.includes(a),
-        progress: getProgress(progress, key, 'mul') ?? null,
+        progress: getProgress(progress, key, form) ?? null,
       }
     })
   })
@@ -46,9 +48,9 @@ export function factGrid(progress: ProgressMap, settings: Pick<Settings, 'tables
  * De zwakste keersommen die al eens gevraagd zijn: lage doos eerst, dan
  * lage power, dan lage speed. Afgeleide sommen uit de instaptoets tellen niet mee.
  */
-export function weakestFacts(progress: ProgressMap, count = 10): FactProgress[] {
+export function weakestFacts(progress: ProgressMap, count = 10, form: Form = 'mul'): FactProgress[] {
   return Object.values(progress)
-    .filter((p) => p.form === 'mul' && p.seen > 0)
+    .filter((p) => p.form === form && p.seen > 0)
     .sort((x, y) => x.box - y.box || x.power - y.power || x.speed - y.speed || x.factKey.localeCompare(y.factKey))
     .slice(0, count)
 }
@@ -67,10 +69,11 @@ export function overviewStats(
   progress: ProgressMap,
   sessions: readonly SessionRecord[],
   settings: Pick<Settings, 'tables'>,
+  form: Form = 'mul',
 ): OverviewStats {
   const facts = factsFor(settings)
   const newTen = facts.filter(isNewTen)
-  const knownMul = (key: string) => isKnown(getProgress(progress, key, 'mul'))
+  const knownMul = (key: string) => isKnown(getProgress(progress, key, form))
   const finished = sessions.filter((s) => s.finishedAt !== null && s.total > 0)
   const weighted = finished.filter((s) => s.avgMs > 0)
   const count = weighted.reduce((n, s) => n + s.total, 0)
@@ -89,10 +92,20 @@ export interface TestAttempt extends TestResult {
   startedAt: number
 }
 
-/** Alle afgeronde toetsen van één soort, oudste eerst. */
-export function testHistory(sessions: readonly SessionRecord[], kind: TestKind): TestAttempt[] {
+/** Alle afgeronde toetsen van één soort en één oefenpakket, oudste eerst. */
+export function testHistory(
+  sessions: readonly SessionRecord[],
+  kind: TestKind,
+  packageId: PackageId = 'tafels-1-10',
+): TestAttempt[] {
   return sessions
-    .filter((s) => s.mode === 'test' && s.finishedAt !== null && s.test?.kind === kind)
+    .filter(
+      (s) =>
+        s.mode === 'test' &&
+        s.finishedAt !== null &&
+        s.test?.kind === kind &&
+        (s.test.packageId ?? 'tafels-1-10') === packageId,
+    )
     .sort((x, y) => x.startedAt - y.startedAt)
     .map((s) => ({ ...s.test!, day: s.day, startedAt: s.startedAt }))
 }
@@ -117,10 +130,10 @@ export function compareWithPrevious(earlier: readonly TestResult[], result: Test
   return { previous: same.at(-1)!, best, isRecord: isBetter(result, best) }
 }
 
-/** Tekst voor een som, bijvoorbeeld `7 × 8`. */
-export function sumText(key: string): string {
+/** Tekst voor een som, bijvoorbeeld `7 × 8`, of `56 : 8` als deelsom. */
+export function sumText(key: string, form: Form = 'mul'): string {
   const m = /^mul:(\d+)x(\d+)$/.exec(key)
   if (!m) return key
   const f = makeFact(Number(m[1]), Number(m[2]))
-  return `${f.a} × ${f.b}`
+  return form === 'div' ? `${f.product} : ${f.b}` : `${f.a} × ${f.b}`
 }

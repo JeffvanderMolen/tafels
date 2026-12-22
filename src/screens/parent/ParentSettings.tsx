@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Card } from '../../components/ui'
+import { PACKAGES, packageFor } from '../../engine'
 import type { TafelDb } from '../../storage/db'
 import { updateLearner } from '../../storage/repo'
 import type { AppSettings, Learner } from '../../storage/types'
@@ -66,6 +67,20 @@ export function ParentSettings({
   return (
     <Card>
       <h2 className="mb-1 text-[22px] font-bold">Instellingen</h2>
+      <div className="border-t border-line py-3 first:border-t-0">
+        <span className="font-semibold">Oefenpakket</span>
+        <div className="mt-2">
+          <Chips
+            label="Oefenpakket"
+            options={PACKAGES.map((p) => ({ value: p.id, label: p.title }))}
+            value={s.packageId}
+            onPick={(id) => set('packageId', id)}
+          />
+        </div>
+        <p className="mt-2 text-sm text-soft">
+          {packageFor(s.packageId).description} De voortgang van elk pakket blijft bewaard als je wisselt.
+        </p>
+      </div>
       <Row label="Naam" htmlFor="name">
         <input
           id="name"
@@ -154,14 +169,16 @@ export function ParentSettings({
         </div>
         <p className="mt-2 text-sm text-soft">Stel het in zoals de toets op school. Toetsen tellen mee voor de leerdozen.</p>
       </div>
-      <Row label="Deelsommen">
-        <Chips
-          label="Deelsommen"
-          options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]}
-          value={s.divisionEnabled}
-          onPick={(v) => set('divisionEnabled', v)}
-        />
-      </Row>
+      {s.packageId === 'tafels-1-10' && (
+        <Row label="Af en toe een deelsom">
+          <Chips
+            label="Af en toe een deelsom"
+            options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]}
+            value={s.divisionEnabled}
+            onPick={(v) => set('divisionEnabled', v)}
+          />
+        </Row>
+      )}
       <Row label="Geluid">
         <Chips label="Geluid" options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]} value={s.sound} onPick={(v) => set('sound', v)} />
       </Row>

@@ -110,6 +110,16 @@ describe('toetsresultaten', () => {
     expect(history.map((h) => h.correct)).toEqual([20, 25])
   })
 
+  it('houdt toetsen per oefenpakket apart, oude toetsen tellen als tafels', () => {
+    const sessions = [
+      session({ mode: 'test', startedAt: 1, test: fixed(20, 100_000) }),
+      session({ mode: 'test', startedAt: 2, test: { ...fixed(25, 90_000), packageId: 'deelsommen-1-10' } }),
+      session({ mode: 'test', startedAt: 3, test: { ...fixed(22, 95_000), packageId: 'tafels-1-10' } }),
+    ]
+    expect(testHistory(sessions, 'fixed').map((h) => h.correct)).toEqual([20, 22])
+    expect(testHistory(sessions, 'fixed', 'deelsommen-1-10').map((h) => h.correct)).toEqual([25])
+  })
+
   it('vindt meer goed beter, en bij een vast aantal ook sneller', () => {
     expect(isBetter(fixed(26, 100_000), fixed(25, 50_000))).toBe(true)
     expect(isBetter(fixed(25, 80_000), fixed(25, 90_000))).toBe(true)
@@ -134,4 +144,20 @@ describe('toetsresultaten', () => {
 
 it('schrijft een som als tekst', () => {
   expect(sumText('mul:7x8')).toBe('7 × 8')
+  expect(sumText('mul:7x8', 'div')).toBe('56 : 8')
+})
+
+describe('overzicht bij deelsommen', () => {
+  const progress = mapOf(record(7, 8, { box: 4 }, 'div'), record(6, 7, { box: 0 }, 'div'), record(2, 2, { box: 0 }))
+
+  it('toont in het raster de deelsom-voortgang', () => {
+    const grid = factGrid(progress, settings(), 'div')
+    expect(grid[7][6].progress).toMatchObject({ form: 'div', box: 4 })
+    expect(grid[1][1].progress).toBeNull()
+  })
+
+  it('telt alleen deelsommen bij zwakste en gekend', () => {
+    expect(weakestFacts(progress, 10, 'div').map((w) => w.factKey)).toEqual(['mul:6x7', 'mul:7x8'])
+    expect(overviewStats(progress, [], settings(), 'div').known).toBe(1)
+  })
 })

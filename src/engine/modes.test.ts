@@ -11,13 +11,13 @@ import {
   buildPlacementTest,
   buildTablePractice,
   buildTestItems,
-  isTestReady,
   learningPath,
   placementFromSample,
   placementGroup,
   scoreTest,
   testLength,
 } from './modes'
+import { isTestReady } from './packages'
 import { getProgress, isKnown, progressKey } from './progress'
 import { seededRng } from './random'
 import { TODAY, record, settings } from './testHelpers'
