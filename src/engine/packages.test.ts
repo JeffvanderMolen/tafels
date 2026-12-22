@@ -8,7 +8,9 @@ import {
   MIXED_1_10,
   PACKAGES,
   TABLES_11_12,
+  TABLES_11_20,
   TABLES_15_20,
+  HARD_TABLES_SPEED_BONUS_MS,
   TABLES_1_10,
   divisorOf,
   packageFor,
@@ -317,5 +319,40 @@ describe('pakket Tafels 15 en 20', () => {
   it('houdt de tempogrens van de andere pakketten gelijk', () => {
     expect(speedLimitFor(settings(), TODAY)).toBe(5000)
     expect(speedLimitFor(settings({ packageId: 'tafels-11-12' }), TODAY)).toBe(5000)
+  })
+})
+
+describe('pakket Tafels 11 t/m 20', () => {
+  const pkg = settings({ packageId: 'tafels-11-20' })
+
+  it('heeft de 200 sommen van de tafels van 11 tot en met 20', () => {
+    const facts = TABLES_11_20.facts(pkg)
+    expect(facts).toHaveLength(200)
+    expect(TABLES_11_20.tables(pkg)).toEqual([11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+  })
+
+  it('laat nieuwe sommen komen in de volgorde 11, 12, 20, 15, 13, 14, 16, 17, 18, 19', () => {
+    const order = [...TABLES_11_20.facts(pkg)].sort(TABLES_11_20.compareNew)
+    const tables = order.map((f) => (f.a > 10 ? f.a : f.b)).filter((t, i, all) => all.indexOf(t) === i)
+    expect(tables).toEqual([11, 12, 20, 15, 13, 14, 16, 17, 18, 19])
+  })
+
+  it('neemt voortgang mee uit Tafels 11 en 12', () => {
+    const eleven = TABLES_11_12.facts(settings()).map((f) => record(f.a, f.b, { box: 4, dueOn: '2026-03-20' }))
+    const path = learningPath(mapOf(...eleven), pkg)
+    expect(path[0]).toMatchObject({ id: 'elfTwaalf', known: 40, status: 'done' })
+    expect(path[1]).toMatchObject({ id: 'vijftienTwintig', status: 'current' })
+    const seen = mapOf(...eleven)
+    const fresh = buildLesson(seen, pkg, TODAY, seededRng(3)).filter((i) => !seen[progressKey(i.factKey, 'mul')])
+    expect(fresh).toHaveLength(3)
+    expect(fresh.every((i) => i.a === 20 || i.b === 20)).toBe(true)
+  })
+
+  it('geeft 3 seconden extra tijd', () => {
+    expect(speedLimitFor(pkg, TODAY)).toBe(5000 + HARD_TABLES_SPEED_BONUS_MS)
+  })
+
+  it('heeft een raster met twee rijen per tafel', () => {
+    expect(TABLES_11_20.grid(pkg)).toHaveLength(20)
   })
 })

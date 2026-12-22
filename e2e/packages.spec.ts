@@ -178,3 +178,16 @@ test('met het pakket Tafels 15 en 20 begint de les met de tafel van 20', async (
   await expect(page.getByText('Bij Tafels 15 en 20 komt daar 2 seconden bij.')).toBeVisible()
   await expect(page.getByTestId('fact-grid').getByRole('button')).toHaveCount(40)
 })
+
+test('met het pakket Tafels 11 t/m 20 kan het kind elke tafel van 11 tot en met 20 oefenen', async ({ page }) => {
+  await page.goto(FIXTURE_URL)
+  await choosePackage(page, 'Tafels 11 t/m 20')
+  await page.getByRole('button', { name: 'Tafel oefenen' }).click()
+  await expect(page.getByRole('button', { name: /^Tafel van/ })).toHaveCount(10)
+  await page.getByRole('button', { name: 'Tafel van 17' }).click()
+  await expect(page.getByTestId('sum')).toContainText('1 × 17 =')
+  await page.getByRole('button', { name: 'Stoppen' }).click()
+  await page.getByRole('button', { name: 'Leerpad' }).click()
+  await expect(page.getByTestId('island-elfTwaalf')).toHaveAttribute('data-status', 'current')
+  await expect(page.getByTestId('island-groteToetsklaar-count')).toHaveText('0 van 200')
+})

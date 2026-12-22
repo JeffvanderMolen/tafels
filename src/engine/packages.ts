@@ -417,7 +417,41 @@ export const TABLES_15_20 = bigTablesPackage({
   speedBonusMs: BIG_TABLES_SPEED_BONUS_MS,
 })
 
-export const PACKAGES: readonly PracticePackage[] = [TABLES_1_10, DIVISION_1_10, MIXED_1_10, TABLES_11_12, TABLES_15_20]
+// ---------------------------------------------------------------------------
+// Tafels 11 tot en met 20
+// ---------------------------------------------------------------------------
+
+/** Extra tijd per som bij alle tafels van 11 tot en met 20, zoals 17 × 8. */
+export const HARD_TABLES_SPEED_BONUS_MS = 3000
+
+/**
+ * Verdieping. Eerst wat het kind misschien al kent (11 en 12, 20 en 15), dan de
+ * rest in paren. Sommen die ook in Tafels 11 en 12 of 15 en 20 zitten, nemen hun
+ * voortgang mee.
+ */
+export const TABLES_11_20 = bigTablesPackage({
+  id: 'tafels-11-20',
+  title: 'Tafels 11 t/m 20',
+  description: 'Alle tafels van 11 tot en met 20, zoals 13 × 7. Verdieping, met splitsen als hulp.',
+  groups: [
+    { id: 'elfTwaalf', title: '11 en 12', note: '12 × 7 = 10 × 7 + 2 × 7', tables: [11, 12] },
+    { id: 'vijftienTwintig', title: '20 en 15', note: '4 × 20 is het dubbele van 4 × 10', tables: [20, 15] },
+    { id: 'dertienVeertien', title: '13 en 14', note: '13 × 7 = 10 × 7 + 3 × 7', tables: [13, 14] },
+    { id: 'zestienZeventien', title: '16 en 17', note: '16 × 4 = 10 × 4 + 6 × 4', tables: [16, 17] },
+    { id: 'achttienNegentien', title: '18 en 19', note: '19 × 3 = 10 × 3 + 9 × 3', tables: [18, 19] },
+  ],
+  readyNote: 'Alles van 11 tot en met 20 door elkaar',
+  speedBonusMs: HARD_TABLES_SPEED_BONUS_MS,
+})
+
+export const PACKAGES: readonly PracticePackage[] = [
+  TABLES_1_10,
+  DIVISION_1_10,
+  MIXED_1_10,
+  TABLES_11_12,
+  TABLES_15_20,
+  TABLES_11_20,
+]
 
 export const DEFAULT_PACKAGE_ID: PackageId = 'tafels-1-10'
 
