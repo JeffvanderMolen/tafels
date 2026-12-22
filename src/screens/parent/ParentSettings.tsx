@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Card } from '../../components/ui'
-import { PACKAGES, packageFor } from '../../engine'
+import { PACKAGES, addDays, localDate, packageFor } from '../../engine'
 import type { TafelDb } from '../../storage/db'
 import { updateLearner } from '../../storage/repo'
 import type { AppSettings, Learner } from '../../storage/types'
@@ -64,6 +64,8 @@ export function ParentSettings({
     save({ ...learner, settings: { ...learner.settings, [key]: value } })
   const s = learner.settings
   const bonusMs = packageFor(s.packageId).speedBonusMs ?? 0
+  const today = localDate()
+  const restDays = s.restDays ?? []
 
   return (
     <Card>
@@ -185,6 +187,25 @@ export function ParentSettings({
           />
         </Row>
       )}
+      <div className="border-t border-line py-3">
+        <span className="font-semibold">Vlammetje bevriezen</span>
+        <div className="mt-2">
+          <Chips
+            label="Rustdag"
+            options={[
+              { value: addDays(today, -1), label: 'Gisteren' },
+              { value: today, label: 'Vandaag' },
+            ]}
+            value={(d: string) => restDays.includes(d)}
+            onPick={(d) =>
+              set('restDays', restDays.includes(d) ? restDays.filter((x) => x !== d) : [...restDays, d].sort())
+            }
+          />
+        </div>
+        <p className="mt-2 text-sm text-soft">
+          Ziek of een vrije dag? Kies de dag als rustdag. Het vlammetje gaat dan niet uit, maar telt de dag ook niet mee.
+        </p>
+      </div>
       <Row label="Geluid">
         <Chips label="Geluid" options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]} value={s.sound} onPick={(v) => set('sound', v)} />
       </Row>

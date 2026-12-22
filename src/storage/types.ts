@@ -2,6 +2,8 @@ import type { FactProgress, Form, LocalDate, PackageId, SessionMode, Settings, T
 
 export interface AppSettings extends Settings {
   sound: boolean
+  /** Rustdagen (ziek of vrij), door de ouder gekozen. Het vlammetje gaat er niet door uit. */
+  restDays: LocalDate[]
 }
 
 export interface Learner {

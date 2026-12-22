@@ -13,6 +13,8 @@ export interface RewardState {
   bestStreak: number
   lastDay: LocalDate | null
   days: Record<LocalDate, DayLog>
+  /** Rustdagen (ziek of vrij): het vlammetje gaat er niet door uit, maar telt ze ook niet mee. */
+  restDays: LocalDate[]
 }
 
 export const initialRewards: RewardState = {
@@ -21,6 +23,19 @@ export const initialRewards: RewardState = {
   bestStreak: 0,
   lastDay: null,
   days: {},
+  restDays: [],
+}
+
+/** Zijn alle dagen tussen `from` en `to` (allebei niet meegeteld) rustdagen? */
+export function bridgedByRest(from: LocalDate, to: LocalDate, restDays: readonly LocalDate[]): boolean {
+  const gap = daysBetween(from, to)
+  for (let i = 1; i < gap; i++) if (!restDays.includes(addDays(from, i))) return false
+  return gap >= 1
+}
+
+/** Is deze dag een rustdag? */
+export function isRestDay(state: RewardState, day: LocalDate): boolean {
+  return state.restDays.includes(day)
 }
 
 /** Ster per som die in één keer goed is, plus een bonus voor het oefenen zelf. */
@@ -30,7 +45,9 @@ export const EXTRA_LESSON_BONUS = 1
 /** Het vlammetje: aantal dagen op rij geoefend, tot en met vandaag of gisteren. */
 export function currentStreak(state: RewardState, today: LocalDate): number {
   if (!state.lastDay) return 0
-  return daysBetween(state.lastDay, today) <= 1 ? state.streak : 0
+  return daysBetween(state.lastDay, today) <= 1 || bridgedByRest(state.lastDay, today, state.restDays)
+    ? state.streak
+    : 0
 }
 
 /** Aantal dagelijkse lessen op een dag. Daarop telt de grens per dag. */
@@ -66,7 +83,9 @@ export function recordLesson(
 
   let streak = state.streak
   if (isFirstToday) {
-    streak = state.lastDay === addDays(today, -1) ? state.streak + 1 : 1
+    const continues =
+      state.lastDay !== null && (state.lastDay === addDays(today, -1) || bridgedByRest(state.lastDay, today, state.restDays))
+    streak = continues ? state.streak + 1 : 1
   }
 
   return {
@@ -76,6 +95,7 @@ export function recordLesson(
       streak,
       bestStreak: Math.max(state.bestStreak, streak),
       lastDay: today,
+      restDays: state.restDays,
       days: {
         ...state.days,
         [today]: {
@@ -106,9 +126,12 @@ export interface FinishedLesson {
 }
 
 /** Bouw sterren, vlammetje en dagoverzicht opnieuw op uit de opgeslagen sessies. */
-export function rewardsFromSessions(sessions: readonly FinishedLesson[]): RewardState {
+export function rewardsFromSessions(
+  sessions: readonly FinishedLesson[],
+  restDays: readonly LocalDate[] = [],
+): RewardState {
   return [...sessions]
     .filter((s) => s.finishedAt !== null)
     .sort((a, b) => a.startedAt - b.startedAt)
-    .reduce((state, s) => recordLesson(state, s.day, s).state, initialRewards)
+    .reduce((state, s) => recordLesson(state, s.day, s).state, { ...initialRewards, restDays: [...restDays] })
 }

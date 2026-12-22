@@ -1,5 +1,5 @@
 import { Badge } from '../components/Badge'
-import { currentStreak, lessonsOn, practicedOn, weekDays, type RewardState } from '../app/rewards'
+import { currentStreak, isRestDay, lessonsOn, practicedOn, weekDays, type RewardState } from '../app/rewards'
 import { Mascot } from '../components/Mascot'
 import { BigButton, Card, Pill, Screen } from '../components/ui'
 import { daysBetween, type LocalDate, type Settings } from '../engine'
@@ -115,14 +115,16 @@ export function HomeScreen({
         <div className="grid grid-cols-7 gap-2 text-center">
           {weekDays(today).map((day, i) => {
             const done = practicedOn(rewards, day)
+            const rest = !done && isRestDay(rewards, day)
             return (
-              <div key={day} data-testid={`day-${day}`} data-done={done}>
+              <div key={day} data-testid={`day-${day}`} data-done={done} data-rest={rest}>
                 <b
                   className={`mx-auto mb-1 grid aspect-square max-w-[52px] place-items-center rounded-full text-xl ${
                     done ? 'bg-sun text-navy' : 'bg-tile'
                   } ${day === today ? 'outline-3 outline-offset-2 outline-sun' : ''}`}
+                  aria-label={rest ? 'Rustdag' : undefined}
                 >
-                  {done ? '🔥' : ''}
+                  {done ? '🔥' : rest ? '❄️' : ''}
                 </b>
                 <small className="text-sm text-soft">{DAY_NAMES[i]}</small>
               </div>

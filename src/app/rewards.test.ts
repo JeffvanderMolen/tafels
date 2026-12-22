@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bridgedByRest,
   currentStreak,
   initialRewards,
   lessonsOn,
@@ -106,5 +107,39 @@ describe('na herladen', () => {
     expect(rewardsFromSessions(sessions)).toEqual(expected)
     expect(expected.stars).toBe(15 + 13)
     expect(expected.streak).toBe(2)
+  })
+})
+
+describe('vlammetje bevriezen', () => {
+  const result = { firstTryCorrect: 10, total: 15 }
+  const resting = (...days: string[]) => ({ ...initialRewards, restDays: days })
+
+  it('herkent een gat dat helemaal uit rustdagen bestaat', () => {
+    expect(bridgedByRest('2026-03-02', '2026-03-05', ['2026-03-03', '2026-03-04'])).toBe(true)
+    expect(bridgedByRest('2026-03-02', '2026-03-05', ['2026-03-03'])).toBe(false)
+    expect(bridgedByRest('2026-03-02', '2026-03-03', [])).toBe(true)
+  })
+
+  it('laat het vlammetje branden over een zieke dag, zonder die dag mee te tellen', () => {
+    let s = recordLesson(resting('2026-03-03'), '2026-03-02', result).state
+    expect(currentStreak(s, '2026-03-04')).toBe(1)
+    s = recordLesson(s, '2026-03-04', result).state
+    expect(currentStreak(s, '2026-03-04')).toBe(2)
+  })
+
+  it('laat het vlammetje uitgaan als er een gewone dag tussen zit', () => {
+    let s = recordLesson(resting('2026-03-03'), '2026-03-02', result).state
+    expect(currentStreak(s, '2026-03-05')).toBe(0)
+    s = recordLesson(s, '2026-03-05', result).state
+    expect(currentStreak(s, '2026-03-05')).toBe(1)
+  })
+
+  it('neemt rustdagen mee bij het opnieuw opbouwen uit sessies', () => {
+    const sessions = [
+      { day: '2026-03-02', startedAt: 1, finishedAt: 2, firstTryCorrect: 5, total: 5 },
+      { day: '2026-03-05', startedAt: 3, finishedAt: 4, firstTryCorrect: 5, total: 5 },
+    ]
+    expect(rewardsFromSessions(sessions).streak).toBe(1)
+    expect(rewardsFromSessions(sessions, ['2026-03-03', '2026-03-04']).streak).toBe(2)
   })
 })

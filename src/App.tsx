@@ -52,7 +52,8 @@ function App() {
   const [view, setView] = useState<View>({ name: 'home' })
   const [emptyLesson, setEmptyLesson] = useState(false)
 
-  const rewards = useMemo(() => rewardsFromSessions(data?.sessions ?? []), [data?.sessions])
+  const restDays = data?.learner.settings.restDays
+  const rewards = useMemo(() => rewardsFromSessions(data?.sessions ?? [], restDays), [data?.sessions, restDays])
   // Nog nooit iets geoefend: eerst de instaptoets. Bestaande voortgang slaat hem over.
   const pkg = packageFor(data?.learner.settings.packageId)
   const needsPlacement =
@@ -82,7 +83,7 @@ function App() {
     if (!current) return
     const { learner, progress, sessions } = current
     const day = localDate()
-    if (!canStartLesson(lessonsOn(rewardsFromSessions(sessions), day), learner.settings)) return
+    if (!canStartLesson(lessonsOn(rewardsFromSessions(sessions, learner.settings.restDays), day), learner.settings)) return
     const items = buildLesson(progress, learner.settings, day)
     if (items.length === 0) {
       setEmptyLesson(true)
@@ -135,7 +136,7 @@ function App() {
   /** Sla een afgeronde sessie op en geef de nieuwe stand terug. */
   const finish = useCallback(
     async (session: SessionRecord, total: number, firstTryCorrect: number, extra: Partial<SessionRecord> = {}) => {
-      const before = rewardsFromSessions(latest.current!.sessions)
+      const before = rewardsFromSessions(latest.current!.sessions, latest.current!.learner.settings.restDays)
       const isFirstToday = !practicedOn(before, session.day)
       const finished: SessionRecord = {
         ...session,
@@ -160,7 +161,13 @@ function App() {
       if (earned.length > 0) await saveAchievements(db, earned)
       const updated = { ...current, sessions, achievements: [...current.achievements, ...earned] }
       setData(updated)
-      return { finished, isFirstToday, after: rewardsFromSessions(sessions), updated, badges }
+      return {
+        finished,
+        isFirstToday,
+        after: rewardsFromSessions(sessions, current.learner.settings.restDays),
+        updated,
+        badges,
+      }
     },
     [db, latest, setData],
   )
