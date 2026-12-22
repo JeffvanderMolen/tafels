@@ -69,6 +69,8 @@ export interface PracticePackage {
   formVariety?: number
   /** Vormen waarin de toets vraagt. Standaard alleen de hoofdvorm. */
   testForms?: Form[]
+  /** Extra tijd bovenop de tempogrens, voor grotere sommen. Standaard 0. */
+  speedBonusMs?: number
   path: PathStep[]
   /** Naam van één rijtje bij tafel oefenen, bijvoorbeeld `Tafel van 7`. */
   rowLabel: (table: number) => string
@@ -300,77 +302,122 @@ export const MIXED_1_10: PracticePackage = {
 // Tafels 11 en 12
 // ---------------------------------------------------------------------------
 
-/** De tafels van dit pakket. Ze horen bij de rekenmethode op school. */
-export const TABLES_11_12_FACTORS: readonly number[] = [11, 12]
+/** Een groep tafels die samen één eiland van het leerpad vormen. */
+interface TableGroup {
+  id: string
+  title: string
+  note: string
+  tables: number[]
+}
 
 const bigFactorOf = (fact: Pick<Fact, 'a' | 'b'>) => (fact.a > 10 ? fact.a : fact.b)
 
-/** `11 × 4` hoort bij de tafel van 11, `4 × 12` bij de tafel van 12. */
-function bigIslandOf(fact: Fact): string {
-  return bigFactorOf(fact) === 11 ? 'elf' : 'twaalf'
+/**
+ * Een pakket met tafels boven de 10, zoals 11 en 12 of 15 en 20. De groepen
+ * bepalen de eilanden en de volgorde: groep na groep, binnen een groep tafel
+ * na tafel, klein naar groot, en eerst 12 × 4, dan 4 × 12.
+ */
+function bigTablesPackage(config: {
+  id: PackageId
+  title: string
+  description: string
+  groups: TableGroup[]
+  readyNote: string
+  speedBonusMs?: number
+}): PracticePackage {
+  const order = config.groups.flatMap((g) => g.tables)
+  const all = [...order].sort((x, y) => x - y)
+  const groupOf = (fact: Fact) => config.groups.find((g) => g.tables.includes(bigFactorOf(fact)))!
+  return {
+    id: config.id,
+    title: config.title,
+    description: config.description,
+    primaryForm: 'mul',
+    hasPlacement: false,
+    tables: () => [...all],
+    tablesChoosable: false,
+    facts: () => factsFor({ tables: all }),
+    islandOf: (fact) => groupOf(fact).id,
+    compareNew: (x, y) =>
+      order.indexOf(bigFactorOf(x)) - order.indexOf(bigFactorOf(y)) ||
+      Math.min(x.a, x.b) - Math.min(y.a, y.b) ||
+      (x.a > 10 ? 0 : 1) - (y.a > 10 ? 0 : 1) ||
+      x.a - y.a,
+    allowedForms: (fact, progress) => {
+      const mul = mulOf(progress, fact)
+      const forms: Form[] = ['mul']
+      if (mul && mul.box >= GAP_FROM_BOX) forms.push('gapRight', 'gapLeft')
+      return forms
+    },
+    speedBonusMs: config.speedBonusMs,
+    grid: () =>
+      order.flatMap((t) => [
+        {
+          label: `× ${t}`,
+          cells: Array.from({ length: 10 }, (_, i) => ({ a: i + 1, b: t, key: factKey(i + 1, t), on: true })),
+        },
+        {
+          label: `${t} ×`,
+          cells: Array.from({ length: 10 }, (_, i) => ({ a: t, b: i + 1, key: factKey(t, i + 1), on: true })),
+        },
+      ]),
+    gridColumns: Array.from({ length: 10 }, (_, i) => String(i + 1)),
+    showsNewTen: false,
+    path: [
+      ...config.groups.map(
+        (g): PathStep => ({
+          id: g.id,
+          title: g.title,
+          note: g.note,
+          count: (p, facts) => countKnown(facts.filter((f) => groupOf(f).id === g.id), (f) => isKnown(mulOf(p, f))),
+        }),
+      ),
+      {
+        id: 'groteToetsklaar',
+        title: 'Toetsklaar',
+        note: config.readyNote,
+        count: (p, facts) => countKnown(facts, (f) => isTestReady(mulOf(p, f))),
+      },
+    ],
+    rowLabel: (t) => `Tafel van ${t}`,
+    rowQuestion: 'Welke tafel?',
+  }
 }
 
-export const TABLES_11_12: PracticePackage = {
+/** De tafels van 11 en 12. Ze horen bij de rekenmethode op school. */
+export const TABLES_11_12_FACTORS: readonly number[] = [11, 12]
+
+export const TABLES_11_12 = bigTablesPackage({
   id: 'tafels-11-12',
   title: 'Tafels 11 en 12',
   description: 'De tafels van 11 en 12, met splitsen als hulp: 12 × 7 = 10 × 7 + 2 × 7.',
-  primaryForm: 'mul',
-  hasPlacement: false,
-  tables: () => [...TABLES_11_12_FACTORS],
-  tablesChoosable: false,
-  facts: () => factsFor({ tables: [...TABLES_11_12_FACTORS] }),
-  // Eerst de tafel van 11, dan die van 12. Binnen een tafel klein naar groot, en
-  // eerst 11 × 4, dan 4 × 11.
-  islandOf: bigIslandOf,
-  compareNew: (x, y) =>
-    bigFactorOf(x) - bigFactorOf(y) ||
-    Math.min(x.a, x.b) - Math.min(y.a, y.b) ||
-    (x.a > 10 ? 0 : 1) - (y.a > 10 ? 0 : 1) ||
-    x.a - y.a,
-  allowedForms: (fact, progress) => {
-    const mul = mulOf(progress, fact)
-    const forms: Form[] = ['mul']
-    if (mul && mul.box >= GAP_FROM_BOX) forms.push('gapRight', 'gapLeft')
-    return forms
-  },
-  grid: () =>
-    TABLES_11_12_FACTORS.flatMap((t) => [
-      {
-        label: `× ${t}`,
-        cells: Array.from({ length: 10 }, (_, i) => ({ a: i + 1, b: t, key: factKey(i + 1, t), on: true })),
-      },
-      {
-        label: `${t} ×`,
-        cells: Array.from({ length: 10 }, (_, i) => ({ a: t, b: i + 1, key: factKey(t, i + 1), on: true })),
-      },
-    ]),
-  gridColumns: Array.from({ length: 10 }, (_, i) => String(i + 1)),
-  showsNewTen: false,
-  path: [
-    {
-      id: 'elf',
-      title: 'De tafel van 11',
-      note: '11 × 4 = 44, 4 × 11 = 44',
-      count: (p, facts) => countKnown(facts.filter((f) => bigIslandOf(f) === 'elf'), (f) => isKnown(mulOf(p, f))),
-    },
-    {
-      id: 'twaalf',
-      title: 'De tafel van 12',
-      note: '12 × 7 = 10 × 7 + 2 × 7',
-      count: (p, facts) => countKnown(facts.filter((f) => bigIslandOf(f) === 'twaalf'), (f) => isKnown(mulOf(p, f))),
-    },
-    {
-      id: 'groteToetsklaar',
-      title: 'Toetsklaar',
-      note: '11 en 12 door elkaar, lekker vlot',
-      count: (p, facts) => countKnown(facts, (f) => isTestReady(mulOf(p, f))),
-    },
+  groups: [
+    { id: 'elf', title: 'De tafel van 11', note: '11 × 4 = 44, 4 × 11 = 44', tables: [11] },
+    { id: 'twaalf', title: 'De tafel van 12', note: '12 × 7 = 10 × 7 + 2 × 7', tables: [12] },
   ],
-  rowLabel: (t) => `Tafel van ${t}`,
-  rowQuestion: 'Welke tafel?',
-}
+  readyNote: '11 en 12 door elkaar, lekker vlot',
+})
 
-export const PACKAGES: readonly PracticePackage[] = [TABLES_1_10, DIVISION_1_10, MIXED_1_10, TABLES_11_12]
+// ---------------------------------------------------------------------------
+// Tafels 15 en 20
+// ---------------------------------------------------------------------------
+
+/** Extra tijd per som bij tafels boven de 10: er valt meer uit te rekenen. */
+export const BIG_TABLES_SPEED_BONUS_MS = 2000
+
+export const TABLES_15_20 = bigTablesPackage({
+  id: 'tafels-15-20',
+  title: 'Tafels 15 en 20',
+  description: 'De tafels van 20 en 15, handig bij klokkijken: 3 × 15 minuten is drie kwartier.',
+  groups: [
+    { id: 'twintig', title: 'De tafel van 20', note: '4 × 20 is het dubbele van 4 × 10', tables: [20] },
+    { id: 'vijftien', title: 'De tafel van 15', note: '3 × 15 minuten is drie kwartier', tables: [15] },
+  ],
+  readyNote: '15 en 20 door elkaar, lekker vlot',
+  speedBonusMs: BIG_TABLES_SPEED_BONUS_MS,
+})
+
+export const PACKAGES: readonly PracticePackage[] = [TABLES_1_10, DIVISION_1_10, MIXED_1_10, TABLES_11_12, TABLES_15_20]
 
 export const DEFAULT_PACKAGE_ID: PackageId = 'tafels-1-10'
 

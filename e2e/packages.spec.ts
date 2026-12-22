@@ -162,3 +162,19 @@ test('met het pakket Gemengd bevat de toets keer- en deelsommen', async ({ page 
   expect([...forms].sort()).toEqual(['div', 'mul'])
   await expect(page.getByTestId('test-score')).toContainText('30')
 })
+
+test('met het pakket Tafels 15 en 20 begint de les met de tafel van 20', async ({ page }) => {
+  await page.goto(FIXTURE_URL)
+  await choosePackage(page, 'Tafels 15 en 20')
+  await page.getByRole('button', { name: 'Start je les' }).click()
+  await expect(page.getByTestId('count')).toHaveText('0/3')
+  const q = await currentQuestion(page)
+  expect(q.a === 20 || q.b === 20).toBe(true)
+  await page.getByRole('button', { name: 'Stoppen' }).click()
+
+  await page.getByRole('button', { name: 'Voor ouders' }).click()
+  for (const d of '2580') await page.getByRole('button', { name: `Cijfer ${d}` }).click()
+  await page.getByRole('button', { name: 'Bevestig code' }).click()
+  await expect(page.getByText('Bij Tafels 15 en 20 komt daar 2 seconden bij.')).toBeVisible()
+  await expect(page.getByTestId('fact-grid').getByRole('button')).toHaveCount(40)
+})

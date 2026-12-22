@@ -63,6 +63,7 @@ export function ParentSettings({
   const set = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) =>
     save({ ...learner, settings: { ...learner.settings, [key]: value } })
   const s = learner.settings
+  const bonusMs = packageFor(s.packageId).speedBonusMs ?? 0
 
   return (
     <Card>
@@ -122,7 +123,10 @@ export function ParentSettings({
           onPick={(ms) => set('speedLimitMs', ms)}
         />
       </Row>
-      <p className="-mt-2 pb-2 text-sm text-soft">In de laatste twee weken voor de toets is de grens automatisch 3 seconden.</p>
+      <p className="-mt-2 pb-2 text-sm text-soft">
+        In de laatste twee weken voor de toets is de grens automatisch 3 seconden.
+        {bonusMs > 0 && ` Bij ${packageFor(s.packageId).title} komt daar ${bonusMs / 1000} seconden bij.`}
+      </p>
       <Row label="Datum van de toets" htmlFor="testDate">
         <div className="flex gap-2">
           <input

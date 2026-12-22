@@ -2,18 +2,31 @@ import { BASE_FACTORS, NEW_FACTORS, isHardest, makeFact } from './facts'
 import { expectedAnswer } from './progress'
 import type { Fact, Form, Hint, LessonItem } from './types'
 
-/** Splitsen bij de tafels boven de 10: 12 × 7 = 10 × 7 + 2 × 7 = 70 + 14. */
-function splitHint(a: number, b: number): Hint {
-  if (a > 10) {
-    const rest = a - 10
-    return { kind: 'split', text: `${a} × ${b} = 10 × ${b} + ${rest} × ${b} = ${10 * b} + ${rest * b}.` }
+/**
+ * Hint bij een getal boven de 10. Splitsen in tientallen en eenheden:
+ * 12 × 7 = 10 × 7 + 2 × 7 = 70 + 14. Bij een rond getal via 10 ×: 20 × 7 is
+ * het dubbele van 10 × 7.
+ */
+function bigHint(big: number, small: number, bigFirst: boolean): Hint {
+  const sum = bigFirst ? `${big} × ${small}` : `${small} × ${big}`
+  if (small === 10) return { kind: 'basic', text: `${sum}: zet een 0 achter de ${big}.` }
+  const tens = Math.floor(big / 10) * 10
+  const units = big - tens
+  if (units === 0) {
+    const times = tens / 10
+    const via = bigFirst ? `10 × ${small}` : `${small} × 10`
+    const word = times === 2 ? 'het dubbele' : `${times} keer`
+    return { kind: 'split', text: `${sum} is ${word} van ${via} = ${10 * small}.` }
   }
-  const rest = b - 10
-  return { kind: 'split', text: `${a} × ${b} = ${a} × 10 + ${a} × ${rest} = ${10 * a} + ${a * rest}.` }
+  const text = bigFirst
+    ? `${sum} = ${tens} × ${small} + ${units} × ${small} = ${tens * small} + ${units * small}.`
+    : `${sum} = ${small} × ${tens} + ${small} × ${units} = ${small * tens} + ${small * units}.`
+  return { kind: 'split', text }
 }
 
 function multiplicationHint(a: number, b: number): Hint {
-  if (a > 10 || (b > 10 && ![1, 2, 10].includes(a))) return splitHint(a, b)
+  if (a > 10) return bigHint(a, b, true)
+  if (b > 10 && ![1, 2, 10].includes(a)) return bigHint(b, a, false)
   const fact = makeFact(a, b)
   if (isHardest(fact)) {
     return { kind: 'mnemonic', text: '5, 6, 7, 8: 56 = 7 × 8.' }

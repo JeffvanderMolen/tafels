@@ -2,8 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { helpAfterWrong } from './hints'
 import { allowedForms, buildLesson } from './lesson'
 import { buildTablePractice, buildTestItems, learningPath } from './modes'
-import { DIVISION_1_10, MIXED_1_10, PACKAGES, TABLES_11_12, TABLES_1_10, divisorOf, packageFor } from './packages'
-import { applyAnswer, getProgress, isKnown, progressKey } from './progress'
+import {
+  BIG_TABLES_SPEED_BONUS_MS,
+  DIVISION_1_10,
+  MIXED_1_10,
+  PACKAGES,
+  TABLES_11_12,
+  TABLES_15_20,
+  TABLES_1_10,
+  divisorOf,
+  packageFor,
+} from './packages'
+import { applyAnswer, getProgress, isKnown, progressKey, speedLimitFor } from './progress'
 import { seededRng } from './random'
 import { TODAY, record, settings } from './testHelpers'
 import type { FactProgress, ProgressMap } from './types'
@@ -268,5 +278,44 @@ describe('pakket Gemengd keer en delen', () => {
 
   it('heeft een leerpad: keersommen, deelsommen, toetsklaar', () => {
     expect(learningPath({}, mixed).map((i) => i.id)).toEqual(['keerGekend', 'deelGekend', 'gemengdToetsklaar'])
+  })
+})
+
+describe('pakket Tafels 15 en 20', () => {
+  const pkg = settings({ packageId: 'tafels-15-20' })
+
+  it('heeft de 40 sommen van de tafels van 15 en 20', () => {
+    const facts = TABLES_15_20.facts(pkg)
+    expect(facts).toHaveLength(40)
+    expect(facts.every((f) => [15, 20].includes(f.a) || [15, 20].includes(f.b))).toBe(true)
+    expect(TABLES_15_20.tables(pkg)).toEqual([15, 20])
+  })
+
+  it('begint met de tafel van 20, dan pas 15', () => {
+    const lesson = buildLesson({}, pkg, TODAY, seededRng(1))
+    expect(lesson.map((i) => i.factKey).sort()).toEqual(['mul:1x20', 'mul:20x1', 'mul:20x2'])
+    const order = [...TABLES_15_20.facts(pkg)].sort(TABLES_15_20.compareNew)
+    expect(order.slice(0, 20).every((f) => f.a === 20 || f.b === 20)).toBe(true)
+    expect(order[20].key).toBe('mul:15x1')
+  })
+
+  it('heeft een leerpad: tafel van 20, tafel van 15, toetsklaar', () => {
+    expect(learningPath({}, pkg).map((i) => [i.id, i.total])).toEqual([
+      ['twintig', 20],
+      ['vijftien', 20],
+      ['groteToetsklaar', 40],
+    ])
+  })
+
+  it('geeft extra tijd: een antwoord in 6 seconden is nog snel', () => {
+    expect(speedLimitFor(pkg, TODAY)).toBe(5000 + BIG_TABLES_SPEED_BONUS_MS)
+    expect(speedLimitFor({ ...pkg, testDate: '2026-03-10' }, TODAY)).toBe(3000 + BIG_TABLES_SPEED_BONUS_MS)
+    const p = applyAnswer({}, { factKey: 'mul:15x4', form: 'mul', given: 60, ms: 6000, attempt: 1 }, TODAY, pkg)
+    expect(getProgress(p, 'mul:15x4', 'mul')!.box).toBe(1)
+  })
+
+  it('houdt de tempogrens van de andere pakketten gelijk', () => {
+    expect(speedLimitFor(settings(), TODAY)).toBe(5000)
+    expect(speedLimitFor(settings({ packageId: 'tafels-11-12' }), TODAY)).toBe(5000)
   })
 })

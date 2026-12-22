@@ -99,4 +99,24 @@ describe('5.4 regel 3: vleksom en deelsom verwijzen naar de keersom', () => {
       }
     }
   })
+
+  it('helpt bij 15 en 20: splitsen en het dubbele van 10 ×', () => {
+    expect(hintFor({ a: 15, b: 4 }, 'mul').text).toBe('15 × 4 = 10 × 4 + 5 × 4 = 40 + 20.')
+    expect(hintFor({ a: 3, b: 15 }, 'mul').text).toBe('3 × 15 = 3 × 10 + 3 × 5 = 30 + 15.')
+    expect(hintFor({ a: 20, b: 7 }, 'mul').text).toBe('20 × 7 is het dubbele van 10 × 7 = 70.')
+    expect(hintFor({ a: 7, b: 20 }, 'mul').text).toBe('7 × 20 is het dubbele van 7 × 10 = 70.')
+    expect(hintFor({ a: 15, b: 10 }, 'mul').text).toBe('15 × 10: zet een 0 achter de 15.')
+  })
+
+  it('heeft voor elke som van 13 tot en met 20 een hint die het antwoord niet voorzegt', () => {
+    for (let t = 13; t <= 20; t++) {
+      for (let k = 2; k <= 9; k++) {
+        for (const [a, b] of [[t, k], [k, t]]) {
+          if (a === 2 || b === 2) continue
+          const text = hintFor({ a, b }, 'mul').text
+          expect(text, `${a} × ${b}`).not.toMatch(new RegExp(`\\b${a * b}\\b`))
+        }
+      }
+    }
+  })
 })

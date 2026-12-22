@@ -46,7 +46,7 @@ export interface Settings {
 }
 
 /** Oefenpakketten uit hoofdstuk 7. */
-export type PackageId = 'tafels-1-10' | 'deelsommen-1-10' | 'gemengd-1-10' | 'tafels-11-12'
+export type PackageId = 'tafels-1-10' | 'deelsommen-1-10' | 'gemengd-1-10' | 'tafels-11-12' | 'tafels-15-20'
 
 /** `fixed`: vast aantal sommen, uitslag in tijd en aantal goed. `timed`: zoveel mogelijk goed binnen de tijd. */
 export type TestKind = 'fixed' | 'timed'

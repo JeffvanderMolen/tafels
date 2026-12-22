@@ -1,5 +1,6 @@
 import { addDays, daysBetween } from './dates'
 import { parseFactKey } from './facts'
+import { packageFor } from './packages'
 import type {
   Answer,
   FactProgress,
@@ -52,14 +53,19 @@ export function getProgress(
 }
 
 /** Tempogrens voor vandaag (5.1 regel 5). */
-export function speedLimitFor(settings: Pick<Settings, 'speedLimitMs' | 'testDate'>, today: LocalDate): number {
+export function speedLimitFor(
+  settings: Pick<Settings, 'speedLimitMs' | 'testDate'> & { packageId?: Settings['packageId'] },
+  today: LocalDate,
+): number {
+  // Grotere sommen krijgen extra tijd van hun pakket, ook in de laatste twee weken.
+  const bonus = packageFor(settings.packageId).speedBonusMs ?? 0
   if (settings.testDate) {
     const daysLeft = daysBetween(today, settings.testDate)
     if (daysLeft >= 0 && daysLeft <= FINAL_PERIOD_DAYS) {
-      return Math.min(settings.speedLimitMs, FINAL_SPEED_LIMIT_MS)
+      return Math.min(settings.speedLimitMs, FINAL_SPEED_LIMIT_MS) + bonus
     }
   }
-  return settings.speedLimitMs
+  return settings.speedLimitMs + bonus
 }
 
 /**
