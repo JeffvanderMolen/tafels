@@ -1,4 +1,4 @@
-import { CORE_FACTORS, compareLearningPath, factsFor, isNewTen, islandOf, makeFact } from './facts'
+import { CORE_FACTORS, compareLearningPath, factKey, factsFor, isNewTen, islandOf, makeFact } from './facts'
 import { getProgress, isKnown } from './progress'
 import type { Fact, FactProgress, Form, PackageId, ProgressMap, Settings } from './types'
 
@@ -27,6 +27,12 @@ export interface PathStep {
   off?: (settings: PackageSettings) => boolean
 }
 
+/** Eén rij van het raster in het ouderoverzicht. */
+export interface GridRow {
+  label: string
+  cells: { a: number; b: number; key: string; on: boolean }[]
+}
+
 /**
  * Een oefenpakket (hoofdstuk 7, fase 6): welke sommen, in welke vorm, in welke
  * volgorde ze binnenkomen en welke eilanden het leerpad heeft. De engine leest
@@ -41,8 +47,18 @@ export interface PracticePackage {
   primaryForm: Form
   /** Begint dit pakket met de instaptoets als er nog niets geoefend is? */
   hasPlacement: boolean
+  /** Tafels die het kind kan kiezen bij tafel oefenen en die meedoen. */
+  tables: (settings: Pick<Settings, 'tables'>) => number[]
+  /** Kan de ouder kiezen welke tafels meedoen? Bij een vast pakket niet. */
+  tablesChoosable: boolean
   /** Alle sommen van het pakket voor de tafels die aan staan. */
   facts: (settings: Pick<Settings, 'tables'>) => Fact[]
+  /** Rijen van het raster in het ouderoverzicht. */
+  grid: (settings: Pick<Settings, 'tables'>) => GridRow[]
+  /** Kopjes boven de tien kolommen van het raster. */
+  gridColumns: string[]
+  /** Doet de statistiek "van de nieuwe tien" mee? */
+  showsNewTen: boolean
   /** Het eiland waar een nieuwe som uit komt. Nieuwe sommen komen per eiland binnen. */
   islandOf: (fact: Fact) => string
   /** Volgorde waarin nieuwe sommen binnenkomen. */
@@ -54,6 +70,20 @@ export interface PracticePackage {
   rowLabel: (table: number) => string
   /** Kop van het kiesscherm bij tafel oefenen. */
   rowQuestion: string
+}
+
+/** Raster zoals in het prototype: een rij per tafel t, met 1 × t tot en met 10 × t. */
+export function gridOneToTen(settings: Pick<Settings, 'tables'>): GridRow[] {
+  return Array.from({ length: 10 }, (_, row) => {
+    const t = row + 1
+    return {
+      label: String(t),
+      cells: Array.from({ length: 10 }, (_, col) => {
+        const a = col + 1
+        return { a, b: t, key: factKey(a, t), on: settings.tables.includes(t) || settings.tables.includes(a) }
+      }),
+    }
+  })
 }
 
 const countKnown = (facts: Fact[], test: (f: Fact) => boolean) => ({
@@ -73,7 +103,12 @@ export const TABLES_1_10: PracticePackage = {
   description: 'Keersommen, vleksommen en desgewenst deelsommen. Groep 4 en 5.',
   primaryForm: 'mul',
   hasPlacement: true,
+  tables: (settings) => settings.tables,
+  tablesChoosable: true,
   facts: factsFor,
+  grid: gridOneToTen,
+  gridColumns: Array.from({ length: 10 }, (_, i) => `${i + 1}×`),
+  showsNewTen: true,
   islandOf,
   compareNew: compareLearningPath,
   // Hoofdstuk 4 en 5.2 regel 7: vleksommen vanaf doos 2, deelsommen als ze aan staan en de som gekend is.
@@ -162,6 +197,11 @@ export const DIVISION_1_10: PracticePackage = {
   description: 'Delen door 1 tot en met 10, zoals 56 : 8. Tweede helft groep 5 en groep 6.',
   primaryForm: 'div',
   hasPlacement: false,
+  tables: (settings) => settings.tables,
+  tablesChoosable: true,
+  grid: gridOneToTen,
+  gridColumns: Array.from({ length: 10 }, (_, i) => `${i + 1}×`),
+  showsNewTen: true,
   // Delen door de tafels die aan staan: 7, 14, … 70 gedeeld door 7.
   facts: (settings) => {
     const facts: Fact[] = []
@@ -206,7 +246,81 @@ export const DIVISION_1_10: PracticePackage = {
   rowQuestion: 'Waardoor wil je delen?',
 }
 
-export const PACKAGES: readonly PracticePackage[] = [TABLES_1_10, DIVISION_1_10]
+// ---------------------------------------------------------------------------
+// Tafels 11 en 12
+// ---------------------------------------------------------------------------
+
+/** De tafels van dit pakket. Ze horen bij de rekenmethode op school. */
+export const TABLES_11_12_FACTORS: readonly number[] = [11, 12]
+
+const bigFactorOf = (fact: Pick<Fact, 'a' | 'b'>) => (fact.a > 10 ? fact.a : fact.b)
+
+/** `11 × 4` hoort bij de tafel van 11, `4 × 12` bij de tafel van 12. */
+function bigIslandOf(fact: Fact): string {
+  return bigFactorOf(fact) === 11 ? 'elf' : 'twaalf'
+}
+
+export const TABLES_11_12: PracticePackage = {
+  id: 'tafels-11-12',
+  title: 'Tafels 11 en 12',
+  description: 'De tafels van 11 en 12, met splitsen als hulp: 12 × 7 = 10 × 7 + 2 × 7.',
+  primaryForm: 'mul',
+  hasPlacement: false,
+  tables: () => [...TABLES_11_12_FACTORS],
+  tablesChoosable: false,
+  facts: () => factsFor({ tables: [...TABLES_11_12_FACTORS] }),
+  // Eerst de tafel van 11, dan die van 12. Binnen een tafel klein naar groot, en
+  // eerst 11 × 4, dan 4 × 11.
+  islandOf: bigIslandOf,
+  compareNew: (x, y) =>
+    bigFactorOf(x) - bigFactorOf(y) ||
+    Math.min(x.a, x.b) - Math.min(y.a, y.b) ||
+    (x.a > 10 ? 0 : 1) - (y.a > 10 ? 0 : 1) ||
+    x.a - y.a,
+  allowedForms: (fact, progress) => {
+    const mul = mulOf(progress, fact)
+    const forms: Form[] = ['mul']
+    if (mul && mul.box >= GAP_FROM_BOX) forms.push('gapRight', 'gapLeft')
+    return forms
+  },
+  grid: () =>
+    TABLES_11_12_FACTORS.flatMap((t) => [
+      {
+        label: `× ${t}`,
+        cells: Array.from({ length: 10 }, (_, i) => ({ a: i + 1, b: t, key: factKey(i + 1, t), on: true })),
+      },
+      {
+        label: `${t} ×`,
+        cells: Array.from({ length: 10 }, (_, i) => ({ a: t, b: i + 1, key: factKey(t, i + 1), on: true })),
+      },
+    ]),
+  gridColumns: Array.from({ length: 10 }, (_, i) => String(i + 1)),
+  showsNewTen: false,
+  path: [
+    {
+      id: 'elf',
+      title: 'De tafel van 11',
+      note: '11 × 4 = 44, 4 × 11 = 44',
+      count: (p, facts) => countKnown(facts.filter((f) => bigIslandOf(f) === 'elf'), (f) => isKnown(mulOf(p, f))),
+    },
+    {
+      id: 'twaalf',
+      title: 'De tafel van 12',
+      note: '12 × 7 = 10 × 7 + 2 × 7',
+      count: (p, facts) => countKnown(facts.filter((f) => bigIslandOf(f) === 'twaalf'), (f) => isKnown(mulOf(p, f))),
+    },
+    {
+      id: 'groteToetsklaar',
+      title: 'Toetsklaar',
+      note: '11 en 12 door elkaar, lekker vlot',
+      count: (p, facts) => countKnown(facts, (f) => isTestReady(mulOf(p, f))),
+    },
+  ],
+  rowLabel: (t) => `Tafel van ${t}`,
+  rowQuestion: 'Welke tafel?',
+}
+
+export const PACKAGES: readonly PracticePackage[] = [TABLES_1_10, DIVISION_1_10, TABLES_11_12]
 
 export const DEFAULT_PACKAGE_ID: PackageId = 'tafels-1-10'
 

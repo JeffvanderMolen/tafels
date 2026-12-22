@@ -82,3 +82,61 @@ test('terug naar de tafels: de voortgang van beide pakketten blijft staan', asyn
   await expect(page.getByTestId('path-package')).toHaveText('Tafels 1 t/m 10')
   await expect(page.getByTestId('island-basis-count')).toHaveText('0 van 36')
 })
+
+test('met het pakket Tafels 11 en 12 komen alleen de tafels van 11 en 12', async ({ page }) => {
+  await page.goto(FIXTURE_URL)
+  await setupCode(page, '2580')
+  await page.getByRole('group', { name: 'Oefenpakket' }).getByRole('button', { name: 'Tafels 11 en 12' }).click()
+  // Een vast pakket: de ouder kiest hier geen tafels, en er zijn geen losse deelsommen.
+  await expect(page.getByRole('group', { name: 'Tafels', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Af en toe een deelsom' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Klaar' }).click()
+
+  await page.getByRole('button', { name: 'Start je les' }).click()
+  await expect(page.getByTestId('count')).toHaveText('0/3')
+  for (let i = 0; i < 3; i++) {
+    const q = await currentQuestion(page)
+    expect(q.a === 11 || q.b === 11).toBe(true)
+    await typeWithKeyboard(page, q.answer)
+    const verder = page.getByRole('button', { name: 'Verder' })
+    await verder.click()
+    await expect(verder).toBeHidden()
+  }
+  await expect(page.getByTestId('score')).toHaveText('3/3')
+  await page.getByRole('button', { name: 'Naar huis' }).click()
+
+  await page.getByRole('button', { name: 'Tafel oefenen' }).click()
+  await expect(page.getByRole('button', { name: /^Tafel van/ })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Tafel van 12' }).click()
+  await expect(page.getByTestId('sum')).toContainText('1 × 12 =')
+  // Twaalf keer tien: drie cijfers intikken moet lukken.
+  for (let i = 0; i < 9; i++) {
+    const q = await currentQuestion(page)
+    await typeWithKeyboard(page, q.answer)
+    const verder = page.getByRole('button', { name: 'Verder' })
+    await verder.click()
+    await expect(verder).toBeHidden()
+  }
+  await expect(page.getByTestId('sum')).toContainText('10 × 12 =')
+  await typeWithKeyboard(page, 120)
+  await expect(page.getByTestId('answer')).toHaveText('120')
+  await page.getByRole('button', { name: 'Stoppen' }).click()
+
+  await page.getByRole('button', { name: 'Leerpad' }).click()
+  await expect(page.getByTestId('island-elf')).toHaveAttribute('data-status', 'current')
+  await expect(page.getByTestId('island-twaalf-count')).toHaveText('0 van 20')
+  await page.getByRole('button', { name: 'Naar huis' }).click()
+
+  await page.getByRole('button', { name: 'Voor ouders' }).click()
+  for (const d of '2580') await page.getByRole('button', { name: `Cijfer ${d}` }).click()
+  await page.getByRole('button', { name: 'Bevestig code' }).click()
+  await expect(page.getByTestId('overview-package')).toHaveText('Tafels 11 en 12')
+  await expect(page.getByTestId('stat-known')).toContainText('/40')
+  await expect(page.getByTestId('stat-newten')).toHaveCount(0)
+  await expect(page.getByTestId('fact-grid').getByRole('button')).toHaveCount(40)
+  await expect(page.getByTestId('fact-grid').getByRole('button', { name: /^12 × 7:/ })).toBeVisible()
+  // De zwakste sommen komen alleen uit dit pakket, niet uit de tafels 1 t/m 10 van de fixture.
+  for (const text of await page.getByTestId('weakest').locator('li > span:first-child').allTextContents()) {
+    expect(text).toMatch(/\b1[12]\b/)
+  }
+})

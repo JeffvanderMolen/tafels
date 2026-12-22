@@ -76,4 +76,27 @@ describe('5.4 regel 3: vleksom en deelsom verwijzen naar de keersom', () => {
       text: 'Welke som uit de tafel van 7 is 56?',
     })
   })
+
+  it('splitst bij de tafels van 11 en 12: 12 × 7 = 10 × 7 + 2 × 7 = 70 + 14', () => {
+    expect(hintFor({ a: 12, b: 7 }, 'mul')).toEqual({ kind: 'split', text: '12 × 7 = 10 × 7 + 2 × 7 = 70 + 14.' })
+    expect(hintFor({ a: 7, b: 12 }, 'mul')).toEqual({ kind: 'split', text: '7 × 12 = 7 × 10 + 7 × 2 = 70 + 14.' })
+    expect(hintFor({ a: 11, b: 4 }, 'mul').text).toBe('11 × 4 = 10 × 4 + 1 × 4 = 40 + 4.')
+  })
+
+  it('houdt de eenvoudige hint voor 1 ×, 2 × en 10 × bij 11 en 12', () => {
+    expect(hintFor({ a: 2, b: 12 }, 'mul').kind).toBe('basic')
+    expect(hintFor({ a: 10, b: 11 }, 'mul').text).toBe('10 × 11: zet een 0 achter de 11.')
+  })
+
+  it('heeft voor elke som van 11 en 12 een hint die het antwoord niet voorzegt', () => {
+    for (const t of [11, 12]) {
+      for (let k = 2; k <= 10; k++) {
+        for (const [a, b] of [[t, k], [k, t]]) {
+          if (a === 10 || b === 10) continue
+          const text = hintFor({ a, b }, 'mul').text
+          expect(text, `${a} × ${b}`).not.toMatch(new RegExp(`\\b${a * b}\\b`))
+        }
+      }
+    }
+  })
 })

@@ -37,9 +37,10 @@ export function ParentOverview({
   const [selected, setSelected] = useState<string | null>(null)
   const pkg = packageFor(settings.packageId)
   const form = pkg.primaryForm
-  const stats = overviewStats(progress, sessions, settings, form)
-  const grid = factGrid(progress, settings, form)
-  const weakest = weakestFacts(progress, 10, form)
+  const stats = overviewStats(progress, sessions, settings, form, pkg.facts(settings))
+  const rows = pkg.grid(settings)
+  const grid = factGrid(progress, settings, form, rows)
+  const weakest = weakestFacts(progress, 10, form, new Set(pkg.facts(settings).map((f) => f.key)))
   const selectedFp = selected ? progress[`${selected}#${form}`] : undefined
 
   return (
@@ -49,9 +50,11 @@ export function ParentOverview({
         <p className="mb-3 text-sm text-soft" data-testid="overview-package">
           {pkg.title}
         </p>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className={`grid grid-cols-2 gap-2.5 ${pkg.showsNewTen ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
           <Stat value={`${stats.known}/${stats.total}`} label="sommen gekend" testId="stat-known" />
-          <Stat value={`${stats.newTenKnown}/${stats.newTenTotal}`} label="van de nieuwe tien" testId="stat-newten" />
+          {pkg.showsNewTen && (
+            <Stat value={`${stats.newTenKnown}/${stats.newTenTotal}`} label="van de nieuwe tien" testId="stat-newten" />
+          )}
           <Stat value={String(stats.daysPracticed)} label="dagen geoefend" testId="stat-days" />
           <Stat
             value={stats.averageMs === null ? '–' : seconds(stats.averageMs)}
@@ -67,14 +70,14 @@ export function ParentOverview({
           data-testid="fact-grid"
         >
           <div className="self-center text-xs font-semibold text-soft">tafel</div>
-          {Array.from({ length: 10 }, (_, i) => (
-            <div key={i} className="text-center font-semibold text-soft">
-              {i + 1}×
+          {pkg.gridColumns.map((label) => (
+            <div key={label} className="text-center font-semibold text-soft">
+              {label}
             </div>
           ))}
           {grid.map((row, r) => (
             <div key={r} className="contents">
-              <div className="self-center pr-1 text-right font-semibold text-soft">{r + 1}</div>
+              <div className="self-center pr-1 text-right font-semibold whitespace-nowrap text-soft">{rows[r].label}</div>
               {row.map((cell) => {
                 const fp = cell.progress
                 return (

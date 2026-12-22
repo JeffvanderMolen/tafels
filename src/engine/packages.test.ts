@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { helpAfterWrong } from './hints'
 import { allowedForms, buildLesson } from './lesson'
 import { buildTablePractice, buildTestItems, learningPath } from './modes'
-import { DIVISION_1_10, PACKAGES, TABLES_1_10, divisorOf, packageFor } from './packages'
+import { DIVISION_1_10, PACKAGES, TABLES_11_12, TABLES_1_10, divisorOf, packageFor } from './packages'
 import { applyAnswer, getProgress, isKnown, progressKey } from './progress'
 import { seededRng } from './random'
 import { TODAY, record, settings } from './testHelpers'
@@ -143,5 +143,85 @@ describe('pakket Deelsommen 1 t/m 10', () => {
     const after = applyAnswer(before, { factKey: 'mul:7x8', form: 'div', given: 7, ms: 1500, attempt: 1 }, TODAY)
     expect(after[progressKey('mul:7x8', 'mul')]).toEqual(before[progressKey('mul:7x8', 'mul')])
     expect(isKnown(getProgress(after, 'mul:7x8', 'mul'))).toBe(true)
+  })
+})
+
+describe('pakket Tafels 11 en 12', () => {
+  const big = settings({ packageId: 'tafels-11-12' })
+
+  it('heeft de 40 sommen van de tafels van 11 en 12, los van de gekozen tafels', () => {
+    const facts = TABLES_11_12.facts(settings({ tables: [2, 3] }))
+    expect(facts).toHaveLength(40)
+    expect(facts.every((f) => f.a >= 11 || f.b >= 11)).toBe(true)
+    expect(facts.map((f) => f.key)).toContain('mul:12x7')
+    expect(facts.map((f) => f.key)).toContain('mul:7x12')
+    expect(TABLES_11_12.tables(settings({ tables: [2, 3] }))).toEqual([11, 12])
+  })
+
+  it('begint met hoogstens drie nieuwe sommen uit de tafel van 11, klein naar groot', () => {
+    const lesson = buildLesson({}, big, TODAY, seededRng(1))
+    expect(lesson.map((i) => i.factKey).sort()).toEqual(['mul:11x1', 'mul:11x2', 'mul:1x11'])
+    expect(lesson.every((i) => i.form === 'mul')).toBe(true)
+  })
+
+  it('heeft een eigen maximum aan nieuwe sommen per dag, los van Tafels 1 t/m 10', () => {
+    const today = mapOf(
+      record(6, 7, { introducedOn: TODAY, dueOn: '2026-03-10' }),
+      record(6, 8, { introducedOn: TODAY, dueOn: '2026-03-10' }),
+      record(6, 9, { introducedOn: TODAY, dueOn: '2026-03-10' }),
+    )
+    expect(buildLesson(today, settings(), TODAY, seededRng(7)).filter((i) => !today[progressKey(i.factKey, 'mul')])).toHaveLength(0)
+    expect(buildLesson(today, big, TODAY, seededRng(7))).toHaveLength(3)
+  })
+
+  it('laat de tafel van 12 pas komen als de tafel van 11 helemaal gezien is', () => {
+    const eleven = TABLES_11_12.facts(big).filter((f) => f.a === 11 || f.b === 11)
+    const seen = mapOf(...eleven.map((f) => record(f.a, f.b, { box: 2, dueOn: '2026-03-10' })))
+    const lesson = buildLesson(seen, big, TODAY, seededRng(2))
+    const fresh = lesson.filter((i) => !seen[progressKey(i.factKey, 'mul')])
+    expect(fresh.map((i) => i.factKey).sort()).toEqual(['mul:12x1', 'mul:12x2', 'mul:1x12'])
+  })
+
+  it('vraagt geen sommen uit de tafels van 1 t/m 10, ook niet als die aan de beurt zijn', () => {
+    const progress = mapOf(record(7, 8, { box: 0 }), record(11, 4, { box: 1 }))
+    const lesson = buildLesson(progress, big, TODAY, seededRng(3))
+    expect(lesson.map((i) => i.factKey)).not.toContain('mul:7x8')
+    expect(lesson.map((i) => i.factKey)).toContain('mul:11x4')
+  })
+
+  it('geeft vleksommen vanaf doos 2 en nooit deelsommen', () => {
+    const fact = TABLES_11_12.facts(big).find((f) => f.key === 'mul:12x7')!
+    const withDivision = { ...big, divisionEnabled: true }
+    expect(allowedForms(fact, mapOf(record(12, 7, { box: 1 })), withDivision)).toEqual(['mul'])
+    expect(allowedForms(fact, mapOf(record(12, 7, { box: 5 })), withDivision)).toEqual(['mul', 'gapRight', 'gapLeft'])
+  })
+
+  it('heeft geen sommen gemeen met Tafels 1 t/m 10, dus de voortgang blijft gescheiden', () => {
+    const keys1to10 = new Set(TABLES_1_10.facts(settings()).map((f) => f.key))
+    expect(TABLES_11_12.facts(big).some((f) => keys1to10.has(f.key))).toBe(false)
+  })
+
+  it('heeft een leerpad: tafel van 11, tafel van 12, toetsklaar', () => {
+    const path = learningPath({}, big)
+    expect(path.map((i) => [i.id, i.total])).toEqual([
+      ['elf', 20],
+      ['twaalf', 20],
+      ['groteToetsklaar', 40],
+    ])
+    expect(path[0].status).toBe('current')
+  })
+
+  it('maakt een toets en tafel oefenen met sommen tot 12 × 10', () => {
+    const items = buildTestItems({ ...big, testCount: 40 }, seededRng(4))
+    expect(new Set(items.map((i) => i.factKey)).size).toBe(40)
+    const row = buildTablePractice(12, seededRng(5))
+    expect(row.slice(0, 10).map((i) => i.a * i.b)).toEqual([12, 24, 36, 48, 60, 72, 84, 96, 108, 120])
+  })
+
+  it('heeft een raster met een rij per volgorde: 1 × 11 en 11 × 1', () => {
+    const rows = TABLES_11_12.grid(big)
+    expect(rows.map((r) => r.label)).toEqual(['× 11', '11 ×', '× 12', '12 ×'])
+    expect(rows[1].cells[6].key).toBe('mul:11x7')
+    expect(rows[2].cells[6].key).toBe('mul:7x12')
   })
 })

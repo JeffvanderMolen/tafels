@@ -93,19 +93,21 @@ export function ParentSettings({
           className="min-h-12 rounded-xl border-2 border-line bg-tile px-3"
         />
       </Row>
-      <div className="border-t border-line py-3">
-        <span className="font-semibold">Welke tafels oefenen</span>
-        <div className="mt-2">
-          <Chips
-            label="Tafels"
-            options={TABLES.map((t) => ({ value: t, label: String(t) }))}
-            value={(t: number) => s.tables.includes(t)}
-            onPick={(t) =>
-              set('tables', s.tables.includes(t) ? s.tables.filter((x) => x !== t) : [...s.tables, t].sort((a, b) => a - b))
-            }
-          />
+      {packageFor(s.packageId).tablesChoosable && (
+        <div className="border-t border-line py-3">
+          <span className="font-semibold">Welke tafels oefenen</span>
+          <div className="mt-2">
+            <Chips
+              label="Tafels"
+              options={TABLES.map((t) => ({ value: t, label: String(t) }))}
+              value={(t: number) => s.tables.includes(t)}
+              onPick={(t) =>
+                set('tables', s.tables.includes(t) ? s.tables.filter((x) => x !== t) : [...s.tables, t].sort((a, b) => a - b))
+              }
+            />
+          </div>
         </div>
-      </div>
+      )}
       <Row label="Sommen per les">
         <Chips label="Sommen per les" options={[10, 15, 20].map((n) => ({ value: n, label: String(n) }))} value={s.lessonSize} onPick={(n) => set('lessonSize', n)} />
       </Row>

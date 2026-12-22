@@ -156,6 +156,11 @@ describe('overzicht bij deelsommen', () => {
     expect(grid[1][1].progress).toBeNull()
   })
 
+  it('toont alleen de zwakste sommen van het pakket', () => {
+    const mixed = mapOf(record(7, 8, { box: 0 }), record(12, 7, { box: 1 }))
+    expect(weakestFacts(mixed, 10, 'mul', new Set(['mul:12x7'])).map((w) => w.factKey)).toEqual(['mul:12x7'])
+  })
+
   it('telt alleen deelsommen bij zwakste en gekend', () => {
     expect(weakestFacts(progress, 10, 'div').map((w) => w.factKey)).toEqual(['mul:6x7', 'mul:7x8'])
     expect(overviewStats(progress, [], settings(), 'div').known).toBe(1)

@@ -2,7 +2,18 @@ import { BASE_FACTORS, NEW_FACTORS, isHardest, makeFact } from './facts'
 import { expectedAnswer } from './progress'
 import type { Fact, Form, Hint, LessonItem } from './types'
 
+/** Splitsen bij de tafels boven de 10: 12 × 7 = 10 × 7 + 2 × 7 = 70 + 14. */
+function splitHint(a: number, b: number): Hint {
+  if (a > 10) {
+    const rest = a - 10
+    return { kind: 'split', text: `${a} × ${b} = 10 × ${b} + ${rest} × ${b} = ${10 * b} + ${rest * b}.` }
+  }
+  const rest = b - 10
+  return { kind: 'split', text: `${a} × ${b} = ${a} × 10 + ${a} × ${rest} = ${10 * a} + ${a * rest}.` }
+}
+
 function multiplicationHint(a: number, b: number): Hint {
+  if (a > 10 || (b > 10 && ![1, 2, 10].includes(a))) return splitHint(a, b)
   const fact = makeFact(a, b)
   if (isHardest(fact)) {
     return { kind: 'mnemonic', text: '5, 6, 7, 8: 56 = 7 × 8.' }

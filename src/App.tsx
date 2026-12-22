@@ -283,7 +283,7 @@ function App() {
     case 'tablePick':
       return (
         <TablePickScreen
-          tables={data.learner.settings.tables}
+          tables={pkg.tables(data.learner.settings)}
           title={pkg.rowQuestion}
           rowLabel={pkg.rowLabel}
           onPick={(t) => void startTable(t)}

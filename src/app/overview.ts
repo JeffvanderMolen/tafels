@@ -1,12 +1,14 @@
 import {
-  factKey,
   factsFor,
+  gridOneToTen,
   getProgress,
   isKnown,
   isNewTen,
   makeFact,
   type FactProgress,
+  type Fact,
   type Form,
+  type GridRow,
   type PackageId,
   type ProgressMap,
   type Settings,
@@ -24,33 +26,32 @@ export interface GridCell {
 }
 
 /**
- * Raster van alle keersommen zoals in het prototype: een rij per tafel t,
- * met 1 × t tot en met 10 × t.
+ * Raster van de sommen met hun voortgang. Standaard zoals in het prototype:
+ * een rij per tafel t, met 1 × t tot en met 10 × t. Een pakket kan eigen rijen geven.
  */
-export function factGrid(progress: ProgressMap, settings: Pick<Settings, 'tables'>, form: Form = 'mul'): GridCell[][] {
-  return Array.from({ length: 10 }, (_, row) => {
-    const t = row + 1
-    return Array.from({ length: 10 }, (_, col) => {
-      const a = col + 1
-      const key = factKey(a, t)
-      return {
-        a,
-        b: t,
-        key,
-        on: settings.tables.includes(t) || settings.tables.includes(a),
-        progress: getProgress(progress, key, form) ?? null,
-      }
-    })
-  })
+export function factGrid(
+  progress: ProgressMap,
+  settings: Pick<Settings, 'tables'>,
+  form: Form = 'mul',
+  rows: GridRow[] = gridOneToTen(settings),
+): GridCell[][] {
+  return rows.map((row) =>
+    row.cells.map((cell) => ({ ...cell, progress: getProgress(progress, cell.key, form) ?? null })),
+  )
 }
 
 /**
  * De zwakste keersommen die al eens gevraagd zijn: lage doos eerst, dan
  * lage power, dan lage speed. Afgeleide sommen uit de instaptoets tellen niet mee.
  */
-export function weakestFacts(progress: ProgressMap, count = 10, form: Form = 'mul'): FactProgress[] {
+export function weakestFacts(
+  progress: ProgressMap,
+  count = 10,
+  form: Form = 'mul',
+  keys?: ReadonlySet<string>,
+): FactProgress[] {
   return Object.values(progress)
-    .filter((p) => p.form === form && p.seen > 0)
+    .filter((p) => p.form === form && p.seen > 0 && (!keys || keys.has(p.factKey)))
     .sort((x, y) => x.box - y.box || x.power - y.power || x.speed - y.speed || x.factKey.localeCompare(y.factKey))
     .slice(0, count)
 }
@@ -70,8 +71,8 @@ export function overviewStats(
   sessions: readonly SessionRecord[],
   settings: Pick<Settings, 'tables'>,
   form: Form = 'mul',
+  facts: Fact[] = factsFor(settings),
 ): OverviewStats {
-  const facts = factsFor(settings)
   const newTen = facts.filter(isNewTen)
   const knownMul = (key: string) => isKnown(getProgress(progress, key, form))
   const finished = sessions.filter((s) => s.finishedAt !== null && s.total > 0)

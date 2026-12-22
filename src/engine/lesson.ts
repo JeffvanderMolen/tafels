@@ -51,10 +51,22 @@ export function allowedForms(
   return packageFor(settings.packageId).allowedForms(fact, progress, settings)
 }
 
-/** Aantal sommen dat vandaag als nieuwe som uit het leerpad is gekomen, in de hoofdvorm van het pakket. */
-export function newFactsIntroducedOn(progress: ProgressMap, today: LocalDate, form: Form = 'mul'): number {
-  return Object.values(progress).filter((p) => p.form === form && p.introducedOn === today).length
+/**
+ * Aantal sommen dat vandaag als nieuwe som uit het leerpad is gekomen, in de
+ * hoofdvorm van het pakket. Met `keys` tellen alleen de sommen van dat pakket.
+ */
+export function newFactsIntroducedOn(
+  progress: ProgressMap,
+  today: LocalDate,
+  form: Form = 'mul',
+  keys?: ReadonlySet<string>,
+): number {
+  return Object.values(progress).filter(
+    (p) => p.form === form && p.introducedOn === today && (!keys || keys.has(p.factKey)),
+  ).length
 }
+
+const ALL_TABLES = { tables: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
 
 interface DueCandidate {
   fact: Fact
@@ -121,7 +133,9 @@ export function buildLesson(
   // 3. Nieuwe sommen uit het volgende eiland.
   const newAllowed = Math.max(
     0,
-    Math.min(MAX_NEW_PER_DAY, settings.newPerDay) - newFactsIntroducedOn(progress, today, primary),
+    Math.min(MAX_NEW_PER_DAY, settings.newPerDay) -
+      // Elk pakket heeft zijn eigen maximum: wisselen van pakket geeft die dag ook nieuwe sommen.
+      newFactsIntroducedOn(progress, today, primary, new Set(pkg.facts(ALL_TABLES).map((f) => f.key))),
   )
   const unseen = facts.filter((f) => !mulOf(f)).sort(pkg.compareNew)
   if (unseen.length > 0 && newAllowed > 0) {
