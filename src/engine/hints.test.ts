@@ -167,10 +167,12 @@ describe('5.4 hints in het Duits, Frans en Spaans', () => {
     expect(hintFor({ a: 8, b: 7 }, 'div', 'de').text).toBe('Welche Aufgabe aus der 7er-Reihe ergibt 56?')
     expect(hintFor({ a: 8, b: 7 }, 'div', 'fr').text).toBe('Quel calcul de la table de 7 donne 56 ?')
     expect(hintFor({ a: 8, b: 7 }, 'div', 'es').text).toBe('¿Qué operación de la tabla del 7 da 56?')
+    expect(hintFor({ a: 9, b: 7 }, 'mul', 'pt').text).toBe('9 × 7 = 10 × 7 menos 1 × 7 = 70 menos 7.')
+    expect(hintFor({ a: 8, b: 7 }, 'div', 'pt').text).toBe('Qual conta da tabuada do 7 dá 56?')
   })
 
   it('heeft in elke taal dezelfde soort hint en verklapt het antwoord niet', () => {
-    for (const locale of ['de', 'fr', 'es'] as const) {
+    for (const locale of ['de', 'fr', 'es', 'pt'] as const) {
       for (const form of ['mul', 'gapRight', 'gapLeft', 'div'] as const) {
         for (let a = 1; a <= 20; a++) {
           for (let b = 1; b <= 10; b++) {
@@ -188,5 +190,6 @@ describe('5.4 hints in het Duits, Frans en Spaans', () => {
     expect(helpAfterWrong(item, 1, 'de').message).toBe('Die Antwort ist 48. Diese Aufgabe kommt gleich noch einmal.')
     expect(helpAfterWrong(item, 1, 'fr').message).toBe("La réponse est 48. Ce calcul va revenir tout à l'heure.")
     expect(helpAfterWrong(item, 1, 'es').message).toBe('La respuesta es 48. Esta operación volverá enseguida.')
+    expect(helpAfterWrong(item, 1, 'pt').message).toBe('A resposta é 48. Esta conta vai voltar daqui a pouco.')
   })
 })

@@ -90,6 +90,7 @@ async function expectNoSideScroll(page: Page) {
 const LANGUAGES = [
   { locale: 'de-DE', hello: 'Hallo!', placement: 'Starte den Einstiegstest', start: 'Starte deine Übung', almost: 'Fast!', answer: 'Die Antwort ist', next: 'Weiter', parents: 'Für Eltern', settings: 'Einstellungen' },
   { locale: 'fr-FR', hello: 'Salut !', placement: 'Commence le test de départ', start: 'Commence ta leçon', almost: 'Presque !', answer: 'La réponse est', next: 'Suivant', parents: 'Pour les parents', settings: 'Réglages' },
+  { locale: 'pt-BR', hello: 'Oi!', placement: 'Comece o teste inicial', start: 'Comece sua lição', almost: 'Quase!', answer: 'A resposta é', next: 'Continuar', parents: 'Para os pais', settings: 'Configurações' },
   { locale: 'es-ES', hello: '¡Hola!', placement: 'Empieza la prueba inicial', start: 'Empieza tu lección', almost: '¡Casi!', answer: 'La respuesta es', next: 'Seguir', parents: 'Para padres', settings: 'Ajustes' },
 ]
 

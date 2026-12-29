@@ -101,7 +101,7 @@ export interface PlacementAnswer {
 }
 
 /** Taal van de app. Nederlands is de bron en de standaard. */
-export type Locale = 'nl' | 'en' | 'de' | 'fr' | 'es'
+export type Locale = 'nl' | 'en' | 'de' | 'fr' | 'es' | 'pt'
 
 export interface Hint {
   kind: 'mnemonic' | 'swap' | 'anchor' | 'basic' | 'viaMultiplication' | 'split'

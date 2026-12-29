@@ -64,6 +64,7 @@ describe('taal bij een nieuwe installatie', () => {
     expect(detectLocale(['de-DE', 'nl-NL'])).toBe('de')
     expect(detectLocale(['fr-BE'])).toBe('fr')
     expect(detectLocale(['es-MX'])).toBe('es')
+    expect(detectLocale(['pt-BR'])).toBe('pt')
   })
 
   it('wordt Engels bij een taal die de app nog niet heeft', () => {

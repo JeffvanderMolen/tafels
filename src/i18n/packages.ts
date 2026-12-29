@@ -13,6 +13,7 @@ const timesTable = (t: number) => `${t} times table`
 const deRow = (t: number) => `${t}er-Reihe`
 const frRow = (t: number) => `Table de ${t}`
 const esRow = (t: number) => `Tabla del ${t}`
+const ptRow = (t: number) => `Tabuada do ${t}`
 
 /** Vertalingen van de oefenpakketten. Het Nederlands staat in de engine zelf. */
 const TRANSLATIONS: Partial<Record<Locale, Record<PackageId, PackageText>>> = {
@@ -360,6 +361,93 @@ const TRANSLATIONS: Partial<Record<Locale, Record<PackageId, PackageText>>> = {
         vijftig: { title: 'La tabla del 50', note: '50 × 6 es la mitad de 100 × 6' },
         vijfentwintig: { title: 'La tabla del 25', note: '25 × 4 = 100, cuatro cuartos son un entero' },
         groteToetsklaar: { title: 'Listo para el examen', note: 'Todo mezclado, bien rápido' },
+      },
+    },
+  },
+  pt: {
+    'tafels-1-10': {
+      title: 'Tabuada do 1 ao 10',
+      description: 'Multiplicação, contas com lacuna e, se quiser, divisão. Do 2º ao 3º ano.',
+      rowQuestion: 'Qual tabuada?',
+      rowLabel: ptRow,
+      steps: {
+        basis: { title: 'Revisar o básico', note: '1, 2, 5 e 10, depois 3 e 4' },
+        omdraaien: { title: 'Inverter', note: 'Você já conhece 6 × 4 como 4 × 6' },
+        nieuweTien: { title: 'As dez novas', note: 'De 6 × 6 até 9 × 9' },
+        vleksommen: { title: 'Contas com lacuna', note: '… × 7 = 56' },
+        toetsklaar: { title: 'Pronto para a prova', note: 'Tudo misturado, bem rápido' },
+        deelsommen: { title: 'Divisão', note: '56 : 8 = …' },
+      },
+    },
+    'deelsommen-1-10': {
+      title: 'Divisão do 1 ao 10',
+      description: 'Dividir por 1 até 10, como 56 : 8. Do 3º ao 4º ano.',
+      rowQuestion: 'Por quanto você quer dividir?',
+      rowLabel: (t) => `Dividir por ${t}`,
+      steps: {
+        deelBasis: { title: 'Dividir por 1, 2, 5 e 10', note: '20 : 5 = …' },
+        deelDrieVier: { title: 'Dividir por 3 e 4', note: '24 : 4 = …' },
+        deelNieuw: { title: 'Dividir por 6 até 9', note: '56 : 8 = …' },
+        deelToetsklaar: { title: 'Pronto para a prova', note: 'Todas as divisões misturadas, bem rápido' },
+      },
+    },
+    'gemengd-1-10': {
+      title: 'Multiplicação e divisão juntas',
+      description: 'Multiplicação e divisão misturadas, como 6 × 9 e 54 : 6. Para se preparar para a prova.',
+      rowQuestion: 'Qual tabuada?',
+      rowLabel: ptRow,
+      steps: {
+        keerGekend: { title: 'Multiplicação', note: '6 × 9 = …' },
+        deelGekend: { title: 'Divisão', note: '54 : 6 = …' },
+        gemengdToetsklaar: { title: 'Pronto para a prova', note: 'Vezes e dividir misturados, bem rápido' },
+      },
+    },
+    'tafels-11-12': {
+      title: 'Tabuadas do 11 e do 12',
+      description: 'As tabuadas do 11 e do 12, decompondo como ajuda: 12 × 7 = 10 × 7 + 2 × 7.',
+      rowQuestion: 'Qual tabuada?',
+      rowLabel: ptRow,
+      steps: {
+        elf: { title: 'A tabuada do 11', note: '11 × 4 = 44, 4 × 11 = 44' },
+        twaalf: { title: 'A tabuada do 12', note: '12 × 7 = 10 × 7 + 2 × 7' },
+        groteToetsklaar: { title: 'Pronto para a prova', note: '11 e 12 misturados, bem rápido' },
+      },
+    },
+    'tafels-15-20': {
+      title: 'Tabuadas do 15 e do 20',
+      description: 'As tabuadas do 20 e do 15, úteis para ver as horas: 3 × 15 minutos são três quartos de hora.',
+      rowQuestion: 'Qual tabuada?',
+      rowLabel: ptRow,
+      steps: {
+        twintig: { title: 'A tabuada do 20', note: '4 × 20 é o dobro de 4 × 10' },
+        vijftien: { title: 'A tabuada do 15', note: '3 × 15 minutos são três quartos de hora' },
+        groteToetsklaar: { title: 'Pronto para a prova', note: '15 e 20 misturados, bem rápido' },
+      },
+    },
+    'tafels-11-20': {
+      title: 'Tabuadas do 11 ao 20',
+      description: 'Todas as tabuadas do 11 ao 20, como 13 × 7. Para ir além, decompondo como ajuda.',
+      rowQuestion: 'Qual tabuada?',
+      rowLabel: ptRow,
+      steps: {
+        elfTwaalf: { title: '11 e 12', note: '12 × 7 = 10 × 7 + 2 × 7' },
+        vijftienTwintig: { title: '20 e 15', note: '4 × 20 é o dobro de 4 × 10' },
+        dertienVeertien: { title: '13 e 14', note: '13 × 7 = 10 × 7 + 3 × 7' },
+        zestienZeventien: { title: '16 e 17', note: '16 × 4 = 10 × 4 + 6 × 4' },
+        achttienNegentien: { title: '18 e 19', note: '19 × 3 = 10 × 3 + 9 × 3' },
+        groteToetsklaar: { title: 'Pronto para a prova', note: 'Tudo do 11 ao 20 misturado' },
+      },
+    },
+    'tafels-tot-100': {
+      title: 'Tabuadas até 100',
+      description: 'Contas com números maiores: 10 × 45, 50 × 6 e 25 × 4. Para ir além, decompondo como ajuda.',
+      rowQuestion: 'Qual tabuada?',
+      rowLabel: ptRow,
+      steps: {
+        keerTien: { title: 'Vezes dez', note: '10 × 45: coloque um 0 depois do 45' },
+        vijftig: { title: 'A tabuada do 50', note: '50 × 6 é a metade de 100 × 6' },
+        vijfentwintig: { title: 'A tabuada do 25', note: '25 × 4 = 100, quatro moedas de 25 centavos são um real' },
+        groteToetsklaar: { title: 'Pronto para a prova', note: 'Tudo misturado, bem rápido' },
       },
     },
   },

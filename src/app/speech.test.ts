@@ -38,6 +38,8 @@ describe('som voorlezen', () => {
     expect(spokenSum({ a: 7, b: 8, form: 'div' }, 'fr')).toBe('56 divisé par 8')
     expect(spokenSum({ a: 7, b: 8, form: 'mul' }, 'es')).toBe('7 por 8')
     expect(spokenSum({ a: 7, b: 8, form: 'div' }, 'es')).toBe('56 entre 8')
+    expect(spokenSum({ a: 7, b: 8, form: 'mul' }, 'pt')).toBe('7 vezes 8')
+    expect(spokenSum({ a: 7, b: 8, form: 'gapLeft' }, 'pt')).toBe('quanto vezes 8 é 56')
   })
 
   it('kiest per taal een lokale stem, liefst uit het land zelf', () => {
@@ -45,5 +47,7 @@ describe('som voorlezen', () => {
     expect(localVoice(voices, 'de')?.name).toBe('Anna')
     expect(localVoice(voices, 'fr')?.name).toBe('Amélie')
     expect(localVoice(voices, 'es')?.name).toBe('Paulina')
+    const portuguese = [voice('pt-PT', true, 'Joana'), voice('pt-BR', true, 'Luciana')]
+    expect(localVoice(portuguese, 'pt')?.name).toBe('Luciana')
   })
 })

@@ -89,6 +89,20 @@ const WORDS: Record<Locale, HintWords> = {
     viaTable: (table, product) => `¿Qué operación de la tabla del ${table} da ${product}?`,
     answer: (answer) => `La respuesta es ${answer}. Esta operación volverá enseguida.`,
   },
+  pt: {
+    putZero: (sum, n) => `${sum}: coloque um 0 depois do ${n}.`,
+    half: (sum, hundred, value) => `${sum} é a metade de ${hundred} = ${value}.`,
+    double: (sum, via, value) => `${sum} é o dobro de ${via} = ${value}.`,
+    times: (sum, times, via, value) => `${sum} é ${times} vezes ${via} = ${value}.`,
+    minus: 'menos',
+    swap: (a, b) => `${a} × ${b} é o mesmo que ${b} × ${a}.`,
+    one: (b) => `1 × ${b} é simplesmente ${b}.`,
+    two: (b) => `2 × ${b} é o dobro de ${b}: ${b} + ${b}.`,
+    five: (b) => `5 × ${b} é a metade de 10 × ${b} = ${10 * b}.`,
+    fromTen: (b) => `Comece por 10 × ${b} = ${10 * b}.`,
+    viaTable: (table, product) => `Qual conta da tabuada do ${table} dá ${product}?`,
+    answer: (answer) => `A resposta é ${answer}. Esta conta vai voltar daqui a pouco.`,
+  },
 }
 
 /**
