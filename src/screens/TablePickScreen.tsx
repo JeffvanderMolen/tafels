@@ -1,4 +1,5 @@
 import { Screen } from '../components/ui'
+import { useT } from '../i18n'
 
 /** Kies één tafel om te oefenen: eerst op volgorde, daarna door elkaar. */
 export function TablePickScreen({
@@ -14,15 +15,16 @@ export function TablePickScreen({
   onPick: (table: number) => void
   onHome: () => void
 }) {
+  const t = useT()
   return (
     <Screen>
       <div className="flex items-center justify-between text-white">
         <h1 className="text-[clamp(30px,5vw,42px)] font-bold">{title}</h1>
         <button type="button" onClick={onHome} className="min-h-16 rounded-full bg-black/15 px-6 text-lg font-semibold">
-          Naar huis
+          {t.common.home}
         </button>
       </div>
-      <p className="mt-1 text-xl text-white">Eerst het rijtje op volgorde, daarna door elkaar.</p>
+      <p className="mt-1 text-xl text-white">{t.tablePick.intro}</p>
       <div className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-5">
         {tables.map((t) => (
           <button

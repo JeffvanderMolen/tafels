@@ -3,8 +3,7 @@ import { currentStreak, isRestDay, lessonsOn, practicedOn, weekDays, type Reward
 import { Mascot } from '../components/Mascot'
 import { BigButton, Card, Pill, Screen } from '../components/ui'
 import { daysBetween, type LocalDate, type Settings } from '../engine'
-
-const DAY_NAMES = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo']
+import { useT } from '../i18n'
 
 interface Props {
   today: LocalDate
@@ -42,50 +41,51 @@ export function HomeScreen({
   onTable,
   onTest,
 }: Props) {
+  const t = useT()
   const streak = currentStreak(rewards, today)
   const lessonsToday = lessonsOn(rewards, today)
 
   const sub = needsPlacement
-    ? 'Eerst kijken we wat je al kent. Er loopt geen klok, doe gewoon je best.'
+    ? t.home.placementIntro
     : !canStart
-    ? `Je hebt vandaag al ${lessonsToday} lessen gedaan. Morgen weer!`
-    : lessonsToday > 0
-      ? 'Je les van vandaag is klaar. Wil je nog een rondje?'
-      : streak > 0
-        ? `Je hebt al ${streak} ${streak === 1 ? 'dag' : 'dagen'} op rij geoefend. Houd je vlammetje brandend!`
-        : 'Klaar voor je tafels van vandaag?'
+      ? t.home.doneForToday(lessonsToday)
+      : lessonsToday > 0
+        ? t.home.lessonDone
+        : streak > 0
+          ? t.home.streakText(streak)
+          : t.home.ready
 
   const buttonText = needsPlacement
-    ? 'Start de instaptoets'
+    ? t.home.startPlacement
     : !canStart
-      ? 'Morgen weer!'
+      ? t.common.tomorrowAgain
       : lessonsToday > 0
-        ? 'Nog een rondje'
-        : 'Start je les'
+        ? t.common.oneMoreRound
+        : t.common.startLesson
 
   return (
     <Screen>
       <div className="flex items-center gap-3">
-        <Pill label="Vlammetje">
+        <Pill label={t.home.streak}>
           🔥 <span data-testid="home-streak">{streak}</span>
         </Pill>
-        <Pill label="Sterren">
+        <Pill label={t.home.stars}>
           ⭐ <span data-testid="home-stars">{rewards.stars}</span>
         </Pill>
         {onSwitchProfile && (
           <button
             type="button"
             onClick={onSwitchProfile}
-            aria-label="Wissel van profiel"
+            aria-label={t.home.switchProfile}
             className="ml-auto min-h-16 rounded-full bg-black/15 px-5 text-lg font-semibold text-white"
           >
-            Wissel
+            {t.home.switchShort}
           </button>
         )}
         <button
           type="button"
           onClick={onParent}
-          aria-label="Voor ouders"
+          aria-label={t.home.forParents}
           className={`${onSwitchProfile ? '' : 'ml-auto '}grid size-16 place-items-center rounded-full bg-black/15 text-white`}
         >
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
@@ -97,7 +97,7 @@ export function HomeScreen({
 
       <div className="my-5 grid grid-cols-1 items-center gap-5 text-center text-white sm:grid-cols-[1fr_1.1fr] sm:text-left">
         <div>
-          <h1 className="text-[clamp(34px,6vw,52px)] leading-none font-bold">{name ? `Hoi ${name}!` : 'Hoi!'}</h1>
+          <h1 className="text-[clamp(34px,6vw,52px)] leading-none font-bold">{t.home.hello(name)}</h1>
           <p className="mt-2 text-[19px]" data-testid="home-sub">
             {sub}
           </p>
@@ -110,13 +110,13 @@ export function HomeScreen({
       </BigButton>
       {!needsPlacement && (
         <div className="mt-4 grid grid-cols-3 gap-3">
-          <ModeButton icon="🗺️" label="Leerpad" onClick={onPath} />
-          <ModeButton icon="🔢" label="Tafel oefenen" onClick={onTable} />
-          <ModeButton icon="⏱" label="Toets oefenen" onClick={onTest} />
+          <ModeButton icon="🗺️" label={t.home.path} onClick={onPath} />
+          <ModeButton icon="🔢" label={t.home.tablePractice} onClick={onTable} />
+          <ModeButton icon="⏱" label={t.home.testPractice} onClick={onTest} />
         </div>
       )}
       {emptyLesson && (
-        <p className="mt-3 text-center text-lg text-white">Er zijn nu geen sommen om te oefenen.</p>
+        <p className="mt-3 text-center text-lg text-white">{t.home.nothingToPractice}</p>
       )}
 
       {settings.testDate && daysBetween(today, settings.testDate) >= 0 && (
@@ -124,7 +124,7 @@ export function HomeScreen({
       )}
 
       <Card>
-        <h2 className="mb-3 text-[22px] font-bold">Deze week</h2>
+        <h2 className="mb-3 text-[22px] font-bold">{t.home.thisWeek}</h2>
         <div className="grid grid-cols-7 gap-2 text-center">
           {weekDays(today).map((day, i) => {
             const done = practicedOn(rewards, day)
@@ -135,11 +135,11 @@ export function HomeScreen({
                   className={`mx-auto mb-1 grid aspect-square max-w-[52px] place-items-center rounded-full text-xl ${
                     done ? 'bg-sun text-navy' : 'bg-tile'
                   } ${day === today ? 'outline-3 outline-offset-2 outline-sun' : ''}`}
-                  aria-label={rest ? 'Rustdag' : undefined}
+                  aria-label={rest ? t.home.restDay : undefined}
                 >
                   {done ? '🔥' : rest ? '❄️' : ''}
                 </b>
-                <small className="text-sm text-soft">{DAY_NAMES[i]}</small>
+                <small className="text-sm text-soft">{t.common.dayNames[i]}</small>
               </div>
             )
           })}
@@ -147,9 +147,9 @@ export function HomeScreen({
       </Card>
 
       <Card>
-        <h2 className="mb-3 text-[22px] font-bold">Jouw badges</h2>
+        <h2 className="mb-3 text-[22px] font-bold">{t.home.yourBadges}</h2>
         {badges.length === 0 ? (
-          <p className="text-soft">Ken je een hele tafel? Dan krijg je een badge.</p>
+          <p className="text-soft">{t.home.noBadges}</p>
         ) : (
           <div className="flex flex-wrap gap-2.5" data-testid="badges">
             {badges.map((t) => (
@@ -178,16 +178,17 @@ function ModeButton({ icon, label, onClick }: { icon: string; label: string; onC
 }
 
 function Countdown({ days }: { days: number }) {
+  const t = useT()
   return (
     <Card>
       <div className="flex items-center gap-3.5">
         <strong className="text-[44px] leading-none">{days === 0 ? '🎉' : days}</strong>
         <div>
           <h2 className="text-[22px] font-bold">
-            {days === 0 ? 'Vandaag is de toets!' : days === 1 ? 'dag tot de toets' : 'dagen tot de toets'}
+            {days === 0 ? t.home.testToday : t.home.daysToTest(days)}
           </h2>
           <div className="text-[15px] text-soft">
-            {days === 0 ? 'Je hebt goed geoefend. Succes!' : 'Elke dag een rondje en je bent er klaar voor.'}
+            {days === 0 ? t.home.goodLuck : t.home.everyDay}
           </div>
         </div>
       </div>

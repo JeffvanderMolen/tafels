@@ -3,6 +3,7 @@ import { Card } from '../../components/ui'
 import { MAX_LEARNERS } from '../../storage/repo'
 import type { Learner } from '../../storage/types'
 import { profileName } from '../../app/format'
+import { useT } from '../../i18n'
 
 /** Profielen beheren: toevoegen, wisselen en verwijderen (met bevestiging). */
 export function ParentProfiles({
@@ -18,6 +19,7 @@ export function ParentProfiles({
   onSwitch: (id: string) => Promise<void>
   onDelete: (id: string) => Promise<void>
 }) {
+  const t = useT()
   const [name, setName] = useState('')
   const [confirm, setConfirm] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -33,16 +35,16 @@ export function ParentProfiles({
 
   return (
     <Card>
-      <h2 className="mb-1 text-[22px] font-bold">Profielen</h2>
+      <h2 className="mb-1 text-[22px] font-bold">{t.profilesParent.title}</h2>
       <p className="mb-3 text-sm text-soft">
-        Elk profiel heeft eigen voortgang, instellingen en badges. De oudercode geldt voor alle profielen.
+        {t.profilesParent.note}
       </p>
       <ul className="divide-y divide-line" data-testid="profiles">
         {learners.map((l, i) => (
           <li key={l.id} className="flex flex-wrap items-center gap-2 py-2.5">
             <span className="mr-auto text-lg font-bold">
-              {profileName(l, i)}
-              {l.id === activeId && <span className="ml-2 text-sm font-semibold text-soft">oefent nu</span>}
+              {profileName(l, i, t)}
+              {l.id === activeId && <span className="ml-2 text-sm font-semibold text-soft">{t.profilesParent.active}</span>}
             </span>
             {l.id !== activeId && confirm !== l.id && (
               <>
@@ -52,7 +54,7 @@ export function ParentProfiles({
                   onClick={() => void run(() => onSwitch(l.id))}
                   className="min-h-12 rounded-xl bg-tile px-4 font-bold"
                 >
-                  Kies {profileName(l, i)}
+                  {t.profilesParent.pick(profileName(l, i, t))}
                 </button>
                 <button
                   type="button"
@@ -60,15 +62,15 @@ export function ParentProfiles({
                   onClick={() => setConfirm(l.id)}
                   className="min-h-12 rounded-xl bg-tile px-4 font-bold text-no-dark"
                 >
-                  Verwijder
+                  {t.profilesParent.remove}
                 </button>
               </>
             )}
             {confirm === l.id && (
               <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-tile p-3">
-                <span className="mr-auto">Alle voortgang van {profileName(l, i)} gaat weg. Dit kan niet terug.</span>
+                <span className="mr-auto">{t.profilesParent.removeWarning(profileName(l, i, t))}</span>
                 <button type="button" onClick={() => setConfirm(null)} className="min-h-12 rounded-xl bg-card px-4 font-bold">
-                  Toch niet
+                  {t.profilesParent.keep}
                 </button>
                 <button
                   type="button"
@@ -81,7 +83,7 @@ export function ParentProfiles({
                   }
                   className="min-h-12 rounded-xl bg-no px-4 font-bold text-white"
                 >
-                  Ja, verwijder {profileName(l, i)}
+                  {t.profilesParent.yesRemove(profileName(l, i, t))}
                 </button>
               </div>
             )}
@@ -89,7 +91,7 @@ export function ParentProfiles({
         ))}
       </ul>
       {full ? (
-        <p className="mt-3 text-sm text-soft">Er kunnen maximaal {MAX_LEARNERS} profielen op deze iPad.</p>
+        <p className="mt-3 text-sm text-soft">{t.profilesParent.max(MAX_LEARNERS)}</p>
       ) : (
         <form
           className="mt-3 flex flex-wrap gap-2"
@@ -103,19 +105,19 @@ export function ParentProfiles({
           }}
         >
           <label htmlFor="newProfile" className="sr-only">
-            Nieuw profiel
+            {t.profilesParent.newProfile}
           </label>
           <input
             id="newProfile"
             value={name}
             maxLength={20}
             autoComplete="off"
-            placeholder="Naam"
+            placeholder={t.profilesParent.namePlaceholder}
             onChange={(e) => setName(e.target.value)}
             className="min-h-12 flex-1 rounded-xl border-2 border-line bg-tile px-3"
           />
           <button type="submit" disabled={busy || !name.trim()} className="min-h-12 rounded-xl bg-sun px-4 font-bold text-navy disabled:opacity-50">
-            Profiel toevoegen
+            {t.profilesParent.add}
           </button>
         </form>
       )}

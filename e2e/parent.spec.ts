@@ -161,7 +161,7 @@ test.describe('gegevens', () => {
     const file = await download.path()
 
     // Een lege browser, zonder fixture.
-    const empty = await browser.newContext({ viewport: page.viewportSize()! })
+    const empty = await browser.newContext({ viewport: page.viewportSize()!, locale: 'nl-NL' })
     const fresh = await empty.newPage()
     await fresh.goto('./')
     await expect(fresh.getByTestId('home-stars')).toHaveText('0')

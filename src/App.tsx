@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { earnedTables, newBadges } from './app/badges'
 import { compareWithPrevious, testHistory } from './app/overview'
 import { currentStreak, lessonsOn, practicedOn, rewardsFromSessions, starsForLesson } from './app/rewards'
@@ -32,6 +32,8 @@ import { ProfilePickScreen } from './screens/ProfilePickScreen'
 import { QuizScreen, type QuizSummary } from './screens/QuizScreen'
 import { PlacementDoneScreen, TestDoneScreen, type TestDoneInfo } from './screens/ResultScreen'
 import { TablePickScreen } from './screens/TablePickScreen'
+import { LOCALE_TAGS, MESSAGES, packageText } from './i18n'
+import { LocaleProvider } from './i18n/LocaleProvider'
 import { openDb } from './storage/db'
 import {
   averageMs,
@@ -44,6 +46,7 @@ import {
   saveFactProgress,
   setActiveLearner,
   startSession,
+  updateMeta,
 } from './storage/repo'
 import type { SessionRecord, TestResult } from './storage/types'
 
@@ -61,7 +64,21 @@ type View =
 
 function App() {
   const db = useMemo(() => openDb(), [])
-  const { data, latest, setData, reload } = useAppData(db)
+  const app = useAppData(db)
+  const locale = app.data?.locale ?? 'nl'
+
+  useEffect(() => {
+    document.documentElement.lang = LOCALE_TAGS[locale].slice(0, 2)
+  }, [locale])
+
+  return (
+    <LocaleProvider locale={locale}>
+      <Screens db={db} {...app} />
+    </LocaleProvider>
+  )
+}
+
+function Screens({ db, data, latest, setData, reload }: { db: ReturnType<typeof openDb> } & ReturnType<typeof useAppData>) {
   const [view, setView] = useState<View>({ name: 'home' })
   const [emptyLesson, setEmptyLesson] = useState(false)
 
@@ -278,9 +295,15 @@ function App() {
   )
 
   if (!data) return null
+  const t = MESSAGES[data.locale]
+  const pkgText = packageText(pkg, data.locale)
   const today = localDate()
   const canStart = canStartLesson(lessonsOn(rewards, today), data.learner.settings)
-  const startText = !canStart ? 'Morgen weer!' : lessonsOn(rewards, today) > 0 ? 'Nog een rondje' : 'Start je les'
+  const startText = !canStart
+    ? t.common.tomorrowAgain
+    : lessonsOn(rewards, today) > 0
+      ? t.common.oneMoreRound
+      : t.common.startLesson
 
   switch (view.name) {
     case 'lesson':
@@ -325,7 +348,8 @@ function App() {
       return (
         <PathScreen
           islands={learningPath(data.progress, data.learner.settings)}
-          packageTitle={pkg.title}
+          packageTitle={pkgText.title}
+          steps={pkgText.steps}
           onHome={home}
           onStart={() => void start()}
           canStart={canStart}
@@ -336,8 +360,8 @@ function App() {
       return (
         <TablePickScreen
           tables={pkg.tables(data.learner.settings)}
-          title={pkg.rowQuestion}
-          rowLabel={pkg.rowLabel}
+          title={pkgText.rowQuestion}
+          rowLabel={pkgText.rowLabel}
           onPick={(t) => void startTable(t)}
           onHome={home}
         />
@@ -358,6 +382,10 @@ function App() {
           onDeleteLearner={async (id) => {
             await deleteLearner(db, id)
             await reload()
+          }}
+          onLocaleChange={async (locale) => {
+            await updateMeta(db, { language: locale })
+            setData({ ...data, locale })
           }}
           onLearnerChange={(learner) =>
             setData({ ...data, learner, learners: data.learners.map((l) => (l.id === learner.id ? learner : l)) })

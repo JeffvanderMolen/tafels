@@ -128,3 +128,33 @@ describe('5.4 regel 3: vleksom en deelsom verwijzen naar de keersom', () => {
     expect(hintFor({ a: 25, b: 4 }, 'mul').text).toBe('25 × 4 = 20 × 4 + 5 × 4 = 80 + 20.')
   })
 })
+
+describe('5.4 hints in het Engels', () => {
+  it('geeft dezelfde rekenhulp in het Engels', () => {
+    expect(hintFor({ a: 9, b: 7 }, 'mul', 'en').text).toBe('9 × 7 = 10 × 7 minus 1 × 7 = 70 minus 7.')
+    expect(hintFor({ a: 6, b: 4 }, 'mul', 'en')).toEqual({ kind: 'swap', text: '6 × 4 is the same as 4 × 6.' })
+    expect(hintFor({ a: 8, b: 7 }, 'div', 'en').text).toBe('Which sum in the 7 times table makes 56?')
+    expect(hintFor({ a: 12, b: 7 }, 'mul', 'en').text).toBe('12 × 7 = 10 × 7 + 2 × 7 = 70 + 14.')
+    expect(hintFor({ a: 20, b: 7 }, 'mul', 'en').text).toBe('20 × 7 is double 10 × 7 = 70.')
+    expect(hintFor({ a: 50, b: 6 }, 'mul', 'en').text).toBe('50 × 6 is half of 100 × 6 = 600.')
+    expect(hintFor({ a: 10, b: 45 }, 'mul', 'en').text).toBe('10 × 45: put a 0 after the 45.')
+  })
+
+  it('heeft dezelfde soort hint als in het Nederlands, en verklapt het antwoord niet', () => {
+    for (const form of ['mul', 'gapRight', 'gapLeft', 'div'] as const) {
+      for (let a = 1; a <= 20; a++) {
+        for (let b = 1; b <= 10; b++) {
+          const en = hintFor({ a, b }, form, 'en')
+          expect(en.kind).toBe(hintFor({ a, b }, form).kind)
+          if (form === 'mul' && a > 1 && b > 1) expect(en.text).not.toContain(`= ${a * b}.`)
+        }
+      }
+    }
+  })
+
+  it('zegt na een fout het goede antwoord in het Engels', () => {
+    const help = helpAfterWrong({ factKey: 'mul:6x8', form: 'mul', a: 6, b: 8 }, 2, 'en')
+    expect(help.message).toBe('The answer is 48. This sum will come back soon.')
+    expect(help.hint?.text).toBe('6 × 8 = 5 × 8 + 1 × 8 = 40 + 8.')
+  })
+})

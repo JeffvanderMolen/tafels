@@ -100,6 +100,9 @@ export interface PlacementAnswer {
   ms: number
 }
 
+/** Taal van de app. Nederlands is de bron en de standaard. */
+export type Locale = 'nl' | 'en'
+
 export interface Hint {
   kind: 'mnemonic' | 'swap' | 'anchor' | 'basic' | 'viaMultiplication' | 'split'
   text: string

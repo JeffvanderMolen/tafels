@@ -4,9 +4,11 @@ import type { TafelDb } from '../../storage/db'
 import { changeParentCode } from '../../storage/parentCode'
 import { CodePad } from './CodePad'
 import { NewCodeFlow } from './NewCodeFlow'
+import { useT } from '../../i18n'
 
 /** Huidige code invoeren, dan twee keer de nieuwe. */
 export function ChangeCode({ db }: { db: TafelDb }) {
+  const t = useT()
   const [step, setStep] = useState<'closed' | 'current' | 'new' | 'done'>('closed')
   const [current, setCurrent] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -14,16 +16,16 @@ export function ChangeCode({ db }: { db: TafelDb }) {
 
   return (
     <Card>
-      <h2 className="mb-3 text-[22px] font-bold">Oudercode wijzigen</h2>
+      <h2 className="mb-3 text-[22px] font-bold">{t.code.changeTitle}</h2>
       {step === 'closed' && (
         <button type="button" className="min-h-12 rounded-xl bg-tile px-5 font-semibold" onClick={() => setStep('current')}>
-          Code wijzigen
+          {t.code.change}
         </button>
       )}
-      {step === 'done' && <p className="font-semibold">De oudercode is gewijzigd.</p>}
+      {step === 'done' && <p className="font-semibold">{t.code.changed}</p>}
       {step === 'current' && (
         <CodePad
-          title="Huidige code"
+          title={t.code.current}
           error={error}
           onSubmit={(code) => {
             setCurrent(code)
@@ -34,7 +36,7 @@ export function ChangeCode({ db }: { db: TafelDb }) {
       )}
       {step === 'new' && (
         <NewCodeFlow
-          title="Nieuwe code"
+          title={t.code.newCode}
           busy={busy}
           onDone={async (code) => {
             setBusy(true)
@@ -42,7 +44,7 @@ export function ChangeCode({ db }: { db: TafelDb }) {
             setBusy(false)
             if (result.ok) setStep('done')
             else {
-              setError(result.reason === 'locked' ? 'Te vaak een verkeerde code. Probeer het later opnieuw.' : 'De huidige code klopt niet.')
+              setError(result.reason === 'locked' ? t.code.lockedLater : t.code.currentWrong)
               setStep('current')
             }
           }}

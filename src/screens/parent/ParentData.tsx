@@ -13,13 +13,14 @@ import {
 import type { TafelDb } from '../../storage/db'
 import { persistStatus, requestPersistence } from '../../storage/persist'
 import { wipeAll } from '../../storage/repo'
+import { LOCALE_TAGS, useLocale, useT } from '../../i18n'
 
 const button = 'min-h-12 rounded-xl bg-tile px-5 font-semibold'
 
-async function shareOrDownload(file: File): Promise<'shared' | 'downloaded' | 'cancelled'> {
+async function shareOrDownload(file: File, title: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'Tafelheld back-up' })
+      await navigator.share({ files: [file], title })
       return 'shared'
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled'
@@ -45,6 +46,8 @@ export function ParentData({
   onDataReplaced: () => Promise<void>
   onWiped: () => Promise<void>
 }) {
+  const t = useT()
+  const locale = useLocale()
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [pending, setPending] = useState<BackupFile | null>(null)
@@ -58,8 +61,8 @@ export function ParentData({
   const makeBackup = async () => {
     const text = serializeBackup(await exportBackup(db))
     const file = new File([text], backupFileName(localDate()), { type: 'application/json' })
-    const result = await shareOrDownload(file)
-    setMessage(result === 'cancelled' ? null : 'Back-up gemaakt. Bewaar het bestand in Bestanden of iCloud Drive.')
+    const result = await shareOrDownload(file, t.data.shareTitle)
+    setMessage(result === 'cancelled' ? null : t.data.made)
   }
 
   const pickFile = async (file: File | undefined) => {
@@ -68,7 +71,7 @@ export function ParentData({
     try {
       setPending(parseBackup(await file.text()))
     } catch (e) {
-      setMessage(e instanceof BackupError ? e.message : 'Dit bestand kon niet worden gelezen.')
+      setMessage(e instanceof BackupError ? t.data.errors[e.code] : t.data.unreadable)
     } finally {
       if (fileInput.current) fileInput.current.value = ''
     }
@@ -76,37 +79,35 @@ export function ParentData({
 
   return (
     <Card>
-      <h2 className="mb-3 text-[22px] font-bold">Gegevens</h2>
+      <h2 className="mb-3 text-[22px] font-bold">{t.data.title}</h2>
 
       <div className="border-b border-line pb-4">
         <p className="font-semibold" data-testid="persist-status">
-          Blijvende opslag: {persisted === null ? 'onbekend' : persisted ? 'aan' : 'uit'}
+          {t.data.persist(persisted === null ? 'unknown' : persisted ? 'on' : 'off')}
         </p>
         <p className="mt-1 text-[15px] text-soft">
-          {persisted
-            ? 'De iPad houdt de voortgang vast.'
-            : 'Safari kan de voortgang opruimen als de app lang niet gebruikt is of de iPad vol raakt. Open de app via het beginscherm en maak af en toe een back-up.'}
+          {persisted ? t.data.persistOn : t.data.persistOff}
         </p>
         {!persisted && (
           <button type="button" className={`${button} mt-2`} onClick={async () => setPersisted(await requestPersistence(db))}>
-            Opnieuw vragen
+            {t.data.askAgain}
           </button>
         )}
       </div>
 
       <div className="flex flex-wrap gap-3 py-4">
         <button type="button" className={button} onClick={() => void makeBackup()}>
-          Back-up maken
+          {t.data.make}
         </button>
         <button type="button" className={button} onClick={() => fileInput.current?.click()}>
-          Back-up terugzetten
+          {t.data.restore}
         </button>
         <input
           ref={fileInput}
           type="file"
           accept=".json,application/json"
           className="hidden"
-          aria-label="Back-upbestand kiezen"
+          aria-label={t.data.pickFile}
           data-testid="backup-input"
           onChange={(e) => void pickFile(e.target.files?.[0])}
         />
@@ -115,8 +116,9 @@ export function ParentData({
       {pending && (
         <div className="rounded-2xl bg-tile p-4">
           <p className="font-semibold">
-            Dit vervangt alle voortgang op deze iPad door de back-up van{' '}
-            {new Date(pending.exportedAt).toLocaleDateString('nl-NL', { timeZone: 'Europe/Amsterdam' })}. Doorgaan?
+            {t.data.replace(
+              new Date(pending.exportedAt).toLocaleDateString(LOCALE_TAGS[locale], { timeZone: 'Europe/Amsterdam' }),
+            )}
           </p>
           <div className="mt-3 flex gap-3">
             <button
@@ -126,13 +128,13 @@ export function ParentData({
                 await importBackup(db, pending)
                 setPending(null)
                 await onDataReplaced()
-                setMessage('Back-up teruggezet.')
+                setMessage(t.data.restored)
               }}
             >
-              Ja, terugzetten
+              {t.data.yesRestore}
             </button>
             <button type="button" className="min-h-12 rounded-xl bg-card px-5 font-semibold" onClick={() => setPending(null)}>
-              Annuleren
+              {t.common.cancel}
             </button>
           </div>
         </div>
@@ -147,12 +149,12 @@ export function ParentData({
       <div className="mt-4 border-t border-line pt-4">
         {!confirmWipe ? (
           <button type="button" className={`${button} text-no-dark`} onClick={() => setConfirmWipe(true)}>
-            Alles wissen
+            {t.data.wipe}
           </button>
         ) : (
           <div>
             <p className="font-semibold">
-              Zeker weten? Alle voortgang, instellingen en de oudercode worden gewist. Dit kun je niet terugdraaien.
+              {t.data.wipeSure}
             </p>
             <div className="mt-3 flex gap-3">
               <button
@@ -163,10 +165,10 @@ export function ParentData({
                   await onWiped()
                 }}
               >
-                Ja, alles wissen
+                {t.data.yesWipe}
               </button>
               <button type="button" className={button} onClick={() => setConfirmWipe(false)}>
-                Annuleren
+                {t.common.cancel}
               </button>
             </div>
           </div>

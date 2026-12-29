@@ -6,18 +6,20 @@ import { Mascot, Star } from '../components/Mascot'
 import { BigButton, Card, Screen } from '../components/ui'
 import type { LessonItem } from '../engine'
 import type { TestResult } from '../storage/types'
+import { useT, type Messages } from '../i18n'
 
 /** Na de instaptoets: geen cijfer, alleen dat het pad klaarstaat. */
 export function PlacementDoneScreen({ onHome }: { onHome: () => void }) {
+  const t = useT()
   return (
     <Screen>
       <Confetti />
       <div className="mt-2 text-center text-white">
         <Mascot className="mx-auto w-full max-w-[240px]" />
-        <h1 className="mt-3 text-[clamp(38px,7vw,56px)] leading-none font-bold">Klaar!</h1>
-        <p className="mt-3 text-xl">Nu weet ik wat je al kunt. Je leerpad staat klaar.</p>
+        <h1 className="mt-3 text-[clamp(38px,7vw,56px)] leading-none font-bold">{t.result.placementDone}</h1>
+        <p className="mt-3 text-xl">{t.result.placementText}</p>
       </div>
-      <BigButton onClick={onHome}>Naar huis</BigButton>
+      <BigButton onClick={onHome}>{t.common.home}</BigButton>
     </Screen>
   )
 }
@@ -31,10 +33,10 @@ export interface TestDoneInfo {
   newBadges?: number[]
 }
 
-function resultLine(r: TestResult): string {
+function resultLine(t: Messages, r: TestResult): string {
   return r.kind === 'fixed'
-    ? `${r.correct} van ${r.answered} goed in ${clockText(r.durationMs)}`
-    : `${r.correct} goed in ${clockText(r.durationMs)}`
+    ? t.result.lineFixed(r.correct, r.answered, clockText(r.durationMs))
+    : t.result.lineTimed(r.correct, clockText(r.durationMs))
 }
 
 /** Uitslag van de toetsmodus, vergeleken met eigen eerdere pogingen. Nooit met anderen. */
@@ -47,13 +49,14 @@ export function TestDoneScreen({
   onHome: () => void
   onAgain: () => void
 }) {
+  const t = useT()
   const { result, comparison } = info
-  const title = comparison.isRecord ? 'Nieuw record!' : 'Toets klaar!'
+  const title = comparison.isRecord ? t.result.record : t.result.testDone
   const sub = !comparison.previous
-    ? 'Je eerste toets. Volgende keer kun je je eigen score verbeteren.'
+    ? t.result.firstTest
     : comparison.isRecord
-      ? `Beter dan ooit. Je vorige beste was ${resultLine(comparison.best!)}.`
-      : `Vorige keer: ${resultLine(comparison.previous)}. Je beste: ${resultLine(comparison.best!)}.`
+      ? t.result.better(resultLine(t, comparison.best!))
+      : t.result.compare(resultLine(t, comparison.previous), resultLine(t, comparison.best!))
 
   return (
     <Screen>
@@ -65,11 +68,11 @@ export function TestDoneScreen({
         <div className="mt-5 grid grid-cols-3 gap-2.5">
           <Stat
             value={result.kind === 'fixed' ? `${result.correct}/${result.answered}` : String(result.correct)}
-            label="goed"
+            label={t.result.correct}
             testId="test-score"
           />
-          <Stat value={clockText(result.durationMs)} label="tijd" testId="test-time" />
-          <Stat value={`+${info.starsEarned}`} label="sterren" testId="stars" />
+          <Stat value={clockText(result.durationMs)} label={t.result.time} testId="test-time" />
+          <Stat value={`+${info.starsEarned}`} label={t.common.stars} testId="stars" />
         </div>
       </div>
 
@@ -77,7 +80,7 @@ export function TestDoneScreen({
 
       {info.missed.length > 0 && (
         <Card>
-          <h2 className="mb-3 text-[22px] font-bold">Deze komen nog een keer terug</h2>
+          <h2 className="mb-3 text-[22px] font-bold">{t.result.comeBack}</h2>
           <div className="flex flex-wrap gap-2" data-testid="missed">
             {info.missed.map((item) => (
               <span key={item.factKey} className="rounded-xl bg-tile px-3 py-1.5 font-semibold">
@@ -88,9 +91,9 @@ export function TestDoneScreen({
         </Card>
       )}
 
-      <BigButton onClick={onHome}>Naar huis</BigButton>
+      <BigButton onClick={onHome}>{t.common.home}</BigButton>
       <BigButton variant="plain" className="text-xl" onClick={onAgain}>
-        Nog een toets
+        {t.result.anotherTest}
       </BigButton>
     </Screen>
   )

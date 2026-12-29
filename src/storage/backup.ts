@@ -31,7 +31,16 @@ export interface BackupFile {
   data: BackupData
 }
 
-export class BackupError extends Error {}
+export type BackupErrorCode = 'notBackup' | 'newer' | 'damaged' | 'noProfile'
+
+/** Fout bij het lezen van een back-up. De code is er voor de vertaling op het scherm. */
+export class BackupError extends Error {
+  readonly code: BackupErrorCode
+  constructor(message: string, code: BackupErrorCode) {
+    super(message)
+    this.code = code
+  }
+}
 
 export async function exportBackup(db: TafelDb, now: number = Date.now()): Promise<BackupFile> {
   return db.transaction('r', [db.learners, db.factProgress, db.sessions, db.answers, db.achievements, db.meta], async () => {
@@ -125,31 +134,31 @@ export function parseBackup(text: string): BackupFile {
   try {
     raw = JSON.parse(text)
   } catch {
-    throw new BackupError('Dit bestand is geen back-up van Tafelheld.')
+    throw new BackupError('Dit bestand is geen back-up van Tafelheld.', 'notBackup')
   }
   if (!isObject(raw) || raw.format !== BACKUP_FORMAT) {
-    throw new BackupError('Dit bestand is geen back-up van Tafelheld.')
+    throw new BackupError('Dit bestand is geen back-up van Tafelheld.', 'notBackup')
   }
   if (!isNumber(raw.version) || (raw.version as number) > BACKUP_VERSION) {
-    throw new BackupError('Deze back-up komt uit een nieuwere versie van de app. Werk de app eerst bij.')
+    throw new BackupError('Deze back-up komt uit een nieuwere versie van de app. Werk de app eerst bij.', 'newer')
   }
   if (!isNumber(raw.schemaVersion) || (raw.schemaVersion as number) > latestSchemaVersion()) {
-    throw new BackupError('Deze back-up komt uit een nieuwere versie van de app. Werk de app eerst bij.')
+    throw new BackupError('Deze back-up komt uit een nieuwere versie van de app. Werk de app eerst bij.', 'newer')
   }
   const data = raw.data
-  if (!isObject(data)) throw new BackupError('De back-up is beschadigd.')
+  if (!isObject(data)) throw new BackupError('De back-up is beschadigd.', 'damaged')
   for (const [table, check] of Object.entries(ROW_CHECKS)) {
     const rows = data[table]
     if (!Array.isArray(rows) || !rows.every(check)) {
-      throw new BackupError('De back-up is beschadigd.')
+      throw new BackupError('De back-up is beschadigd.', 'damaged')
     }
   }
   const meta = data.meta
   if (!isObject(meta) || !nullable(isHash)(meta.parentCode) || !nullable(isHash)(meta.recoveryHash)) {
-    throw new BackupError('De back-up is beschadigd.')
+    throw new BackupError('De back-up is beschadigd.', 'damaged')
   }
   if ((data.learners as unknown[]).length === 0) {
-    throw new BackupError('De back-up bevat geen profiel.')
+    throw new BackupError('De back-up bevat geen profiel.', 'noProfile')
   }
   return raw as unknown as BackupFile
 }

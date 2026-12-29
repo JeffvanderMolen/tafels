@@ -1,4 +1,5 @@
 import type { LessonItem } from '../engine'
+import type { Messages } from '../i18n'
 
 /** Tekst links en rechts van het invulvak, bijvoorbeeld `7 ×` en `= 56`. */
 export function promptParts(item: LessonItem): { before: string; after: string } {
@@ -30,6 +31,6 @@ export function clockText(ms: number): string {
 }
 
 /** Naam van een profiel, of een nette vervanging als er nog geen naam is. */
-export function profileName(learner: { name: string }, index: number): string {
-  return learner.name.trim() || `Profiel ${index + 1}`
+export function profileName(learner: { name: string }, index: number, t: Messages): string {
+  return learner.name.trim() || t.common.profile(index + 1)
 }

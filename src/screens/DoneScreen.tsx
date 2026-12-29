@@ -4,6 +4,7 @@ import { Confetti } from '../components/Confetti'
 import { Star } from '../components/Mascot'
 import { BigButton, Card, Screen } from '../components/ui'
 import type { LessonItem } from '../engine'
+import { useT } from '../i18n'
 
 export interface DoneInfo {
   firstTryCorrect: number
@@ -26,18 +27,14 @@ export function DoneScreen({
   onHome: () => void
   onAgain: () => void
 }) {
+  const t = useT()
   const { firstTryCorrect, total } = info
-  const title =
-    firstTryCorrect === total
-      ? 'Alles in één keer goed!'
-      : firstTryCorrect >= total * 0.7
-        ? 'Super gedaan!'
-        : 'Goed geoefend!'
+  const title = firstTryCorrect === total ? t.done.perfect : firstTryCorrect >= total * 0.7 ? t.done.great : t.done.good
   const sub = info.isFirstToday
     ? info.streak > 1
-      ? `Je vlammetje brandt al ${info.streak} dagen!`
-      : 'Je vlammetje brandt!'
-    : 'Extra rondje gedaan, knap!'
+      ? t.done.streakLong(info.streak)
+      : t.done.streak
+    : t.done.extra
 
   return (
     <Screen>
@@ -47,9 +44,9 @@ export function DoneScreen({
         <h1 className="mt-2 text-[clamp(38px,7vw,56px)] leading-none font-bold">{title}</h1>
         <p className="mt-2 text-xl">{sub}</p>
         <div className="mt-5 grid grid-cols-3 gap-2.5">
-          <Stat value={`${firstTryCorrect}/${total}`} label="in één keer goed" testId="score" />
-          <Stat value={`+${info.starsEarned}`} label="sterren" testId="stars" />
-          <Stat value={`🔥 ${info.streak}`} label={info.streak === 1 ? 'dag op rij' : 'dagen op rij'} testId="streak" />
+          <Stat value={`${firstTryCorrect}/${total}`} label={t.done.firstTry} testId="score" />
+          <Stat value={`+${info.starsEarned}`} label={t.common.stars} testId="stars" />
+          <Stat value={`🔥 ${info.streak}`} label={t.done.daysInRow(info.streak)} testId="streak" />
         </div>
       </div>
 
@@ -57,7 +54,7 @@ export function DoneScreen({
 
       {info.missed.length > 0 && (
         <Card>
-          <h2 className="mb-3 text-[22px] font-bold">Deze oefenen we morgen nog een keer</h2>
+          <h2 className="mb-3 text-[22px] font-bold">{t.done.tomorrow}</h2>
           <div className="flex flex-wrap gap-2" data-testid="missed">
             {info.missed.map((item) => (
               <span key={item.factKey} className="rounded-xl bg-tile px-3 py-1.5 font-semibold">
@@ -68,10 +65,10 @@ export function DoneScreen({
         </Card>
       )}
 
-      <BigButton onClick={onHome}>Naar huis</BigButton>
+      <BigButton onClick={onHome}>{t.common.home}</BigButton>
       {info.canPlayAgain && (
         <BigButton variant="plain" className="text-xl" onClick={onAgain}>
-          Nog een rondje
+          {t.common.oneMoreRound}
         </BigButton>
       )}
     </Screen>

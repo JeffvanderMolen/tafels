@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { localDate, type ProgressMap } from '../engine'
+import { localDate, type Locale, type ProgressMap } from '../engine'
 import type { TafelDb } from '../storage/db'
 import { requestPersistenceOnce } from '../storage/persist'
 import {
@@ -21,6 +21,8 @@ export interface AppData {
   achievements: Achievement[]
   /** Alle profielen op deze iPad, oudste eerst. */
   learners: Learner[]
+  /** Taal van de app op dit apparaat. */
+  locale: Locale
 }
 
 /** Laadt alles uit IndexedDB en houdt het in React bij. */
@@ -47,7 +49,7 @@ export function useAppData(db: TafelDb) {
     const sessions = await loadSessions(db, learner.id)
     const achievements = await loadAchievements(db, learner.id)
     const learners = await listLearners(db)
-    setData({ learner, progress, sessions, achievements, learners })
+    setData({ learner, progress, sessions, achievements, learners, locale: meta.language ?? 'nl' })
   }, [db, setData])
 
   useEffect(() => {

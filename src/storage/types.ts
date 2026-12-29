@@ -1,4 +1,4 @@
-import type { FactProgress, Form, LocalDate, PackageId, SessionMode, Settings, TestKind } from '../engine'
+import type { FactProgress, Form, LocalDate, Locale, PackageId, SessionMode, Settings, TestKind } from '../engine'
 
 export interface AppSettings extends Settings {
   sound: boolean
@@ -82,5 +82,7 @@ export interface Meta {
   /** Tijdstip (ms) tot wanneer het ouderdeel op slot zit. */
   lockedUntil: number | null
   /** Het profiel dat nu oefent. Ontbreekt of onbekend: het oudste profiel. */
+  /** Taal van de app op dit apparaat. Ontbreekt bij installaties van voor de taalkeuze: dan Nederlands. */
+  language?: Locale
   activeLearnerId?: string | null
 }

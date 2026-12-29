@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useT } from '../../i18n'
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'] as const
 export const MAX_CODE_LENGTH = 6
@@ -17,6 +18,7 @@ interface Props {
  * dan de cijfertoetsen bij de sommen: klein, rond en donker.
  */
 export function CodePad({ title, note, error, disabled = false, busy = false, onSubmit }: Props) {
+  const t = useT()
   const [code, setCode] = useState('')
   const locked = disabled || busy
 
@@ -46,7 +48,7 @@ export function CodePad({ title, note, error, disabled = false, busy = false, on
     <div className="text-center">
       <h2 className="text-2xl font-bold">{title}</h2>
       {note && <p className="mt-1 text-[15px] text-soft">{note}</p>}
-      <div className="my-5 flex justify-center gap-3" aria-label={`${code.length} cijfers ingevuld`} data-testid="code-dots">
+      <div className="my-5 flex justify-center gap-3" aria-label={t.code.filled(code.length)} data-testid="code-dots">
         {Array.from({ length: MAX_CODE_LENGTH }, (_, i) => (
           <span
             key={i}
@@ -57,7 +59,7 @@ export function CodePad({ title, note, error, disabled = false, busy = false, on
         ))}
       </div>
       <p className="min-h-6 font-semibold text-no-dark" role="alert">
-        {busy ? 'Even bezig…' : error}
+        {busy ? t.common.busy : error}
       </p>
       <div className="mx-auto mt-3 grid max-w-[300px] grid-cols-3 gap-3">
         {KEYS.map((key) => (
@@ -66,7 +68,7 @@ export function CodePad({ title, note, error, disabled = false, busy = false, on
             type="button"
             disabled={locked || (key === 'ok' && code.length < 4)}
             onClick={() => press(key)}
-            aria-label={key === 'del' ? 'Wis cijfer' : key === 'ok' ? 'Bevestig code' : `Cijfer ${key}`}
+            aria-label={key === 'del' ? t.code.eraseDigit : key === 'ok' ? t.code.confirm : t.code.digit(key)}
             className={`mx-auto grid size-16 place-items-center rounded-full text-2xl font-semibold disabled:opacity-40 ${
               key === 'ok' ? 'bg-sun text-navy' : 'bg-navy text-white'
             }`}

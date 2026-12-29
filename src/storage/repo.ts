@@ -7,6 +7,7 @@ import {
   type ProgressMap,
   type SessionMode,
 } from '../engine'
+import { detectLocale } from '../i18n/locales'
 import { TABLES, latestSchemaVersion, type TafelDb } from './db'
 import type { Achievement, AnswerRecord, AppSettings, Learner, Meta, SessionRecord } from './types'
 
@@ -26,6 +27,7 @@ function freshMeta(): Meta {
     failedAttempts: 0,
     lockedUntil: null,
     activeLearnerId: null,
+    language: detectLocale(globalThis.navigator?.languages),
   }
 }
 

@@ -16,6 +16,7 @@ import {
   setActiveLearner,
   startSession,
   updateLearner,
+  updateMeta,
   wipeAll,
 } from './repo'
 import { freshDbName, testDb } from './testDb'
@@ -164,5 +165,17 @@ describe('meerdere profielen', () => {
     // Het andere profiel blijft onaangeroerd.
     expect(Object.keys(await loadProgress(db, first.id))).toHaveLength(1)
     expect(await deleteLearner(db, first.id)).toBe(false)
+  })
+})
+
+describe('taal van de app', () => {
+  it('bewaart de taalkeuze bij het apparaat en houdt de rest van meta', async () => {
+    const db = testDb()
+    const before = await getMeta(db)
+    expect(['nl', 'en']).toContain(before.language)
+    await updateMeta(db, { language: 'en' })
+    const after = await getMeta(db)
+    expect(after.language).toBe('en')
+    expect(after.activeLearnerId).toBe(before.activeLearnerId)
   })
 })

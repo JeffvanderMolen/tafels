@@ -14,6 +14,7 @@ import { ParentOverview } from './ParentOverview'
 import { ParentProfiles } from './ParentProfiles'
 import { ParentSettings } from './ParentSettings'
 import { RecoveryNotice } from './RecoveryNotice'
+import { useT, type Locale } from '../../i18n'
 
 /** Het ouderdeel sluit na 5 minuten niets doen en bij het wisselen van app. */
 export const IDLE_CLOSE_MS = 5 * 60_000
@@ -37,14 +38,11 @@ interface Props {
   onSwitchLearner: (id: string) => Promise<void>
   onDeleteLearner: (id: string) => Promise<void>
   onLearnerChange: (learner: Learner) => void
+  onLocaleChange: (locale: Locale) => Promise<void>
   onDataReplaced: () => Promise<void>
   onClose: () => void
 }
 
-function minutesText(ms: number): string {
-  const minutes = Math.ceil(ms / 60_000)
-  return minutes === 1 ? '1 minuut' : `${minutes} minuten`
-}
 
 export function ParentArea({
   db,
@@ -56,9 +54,11 @@ export function ParentArea({
   onSwitchLearner,
   onDeleteLearner,
   onLearnerChange,
+  onLocaleChange,
   onDataReplaced,
   onClose,
 }: Props) {
+  const t = useT()
   const [step, setStep] = useState<Step>({ name: 'loading' })
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -102,7 +102,7 @@ export function ParentArea({
   }, [isLocked])
 
   const lockMessage = isLocked
-    ? `Te vaak een verkeerde code. Probeer het over ${minutesText(lockedUntil! - now)} opnieuw.`
+    ? t.parent.locked(t.parent.minutes(Math.ceil((lockedUntil! - now) / 60_000)))
     : null
 
   const handleFailure = (result: { reason: string; lockedUntil?: number | null; attemptsLeft?: number }) => {
@@ -111,23 +111,19 @@ export function ParentArea({
       setLockedUntil(result.lockedUntil)
       setError(null)
     } else if (result.reason === 'wrong') {
-      setError(
-        result.attemptsLeft === 1
-          ? 'Deze code klopt niet. Nog 1 poging.'
-          : `Deze code klopt niet. Nog ${result.attemptsLeft} pogingen.`,
-      )
+      setError(t.parent.wrongCode(result.attemptsLeft ?? 0))
     }
   }
 
   let content
   switch (step.name) {
     case 'loading':
-      content = <p className="text-center">Even bezig…</p>
+      content = <p className="text-center">{t.common.busy}</p>
       break
     case 'setup':
       content = (
         <NewCodeFlow
-          title="Kies een oudercode"
+          title={t.parent.chooseCode}
           busy={busy}
           onDone={async (code) => {
             setBusy(true)
@@ -145,8 +141,8 @@ export function ParentArea({
       content = (
         <>
           <CodePad
-            title="Alleen voor ouders"
-            note="Voer de oudercode in."
+            title={t.parent.parentsOnly}
+            note={t.parent.enterCode}
             error={lockMessage ?? error}
             disabled={isLocked}
             busy={busy}
@@ -166,7 +162,7 @@ export function ParentArea({
               setStep({ name: 'recover' })
             }}
           >
-            Code vergeten?
+            {t.parent.forgot}
           </button>
         </>
       )
@@ -186,7 +182,7 @@ export function ParentArea({
     case 'recoverNewCode':
       content = (
         <NewCodeFlow
-          title="Kies een nieuwe oudercode"
+          title={t.parent.chooseNewCode}
           busy={busy}
           onDone={async (code) => {
             setBusy(true)
@@ -195,7 +191,7 @@ export function ParentArea({
             if (result.ok) setStep({ name: 'showRecovery', code: result.recovery })
             else {
               handleFailure(result)
-              if (result.reason === 'wrong') setError('Deze herstelcode klopt niet.')
+              if (result.reason === 'wrong') setError(t.parent.wrongRecovery)
               setStep({ name: 'recover' })
             }
           }}
@@ -206,22 +202,22 @@ export function ParentArea({
       return (
         <Screen>
           <div className="flex items-center justify-between text-white">
-            <h1 className="text-3xl font-bold">Ouderdeel</h1>
+            <h1 className="text-3xl font-bold">{t.parent.title}</h1>
             <button
               type="button"
               onClick={onClose}
               className="min-h-14 rounded-full bg-black/15 px-6 text-lg font-semibold"
             >
-              Klaar
+              {t.parent.close}
             </button>
           </div>
           {learners.length > 1 && (
             <p className="text-lg font-semibold text-white" data-testid="parent-profile">
-              Profiel: {profileName(learner, learners.findIndex((l) => l.id === learner.id))}
+              {t.parent.profile(profileName(learner, learners.findIndex((l) => l.id === learner.id), t))}
             </p>
           )}
           <ParentOverview progress={progress} sessions={sessions} settings={learner.settings} />
-          <ParentSettings db={db} learner={learner} onChange={onLearnerChange} />
+          <ParentSettings db={db} learner={learner} onChange={onLearnerChange} onLocaleChange={onLocaleChange} />
           <ParentProfiles
             learners={learners}
             activeId={learner.id}
@@ -246,7 +242,7 @@ export function ParentArea({
     <Screen>
       <div className="flex justify-end">
         <button type="button" onClick={onClose} className="min-h-14 rounded-full bg-black/15 px-6 text-lg font-semibold text-white">
-          Terug
+          {t.common.back}
         </button>
       </div>
       <Card className="mx-auto max-w-xl">{content}</Card>
@@ -263,6 +259,7 @@ function RecoverForm({
   disabled: boolean
   onSubmit: (recovery: string) => void
 }) {
+  const t = useT()
   const [value, setValue] = useState('')
   return (
     <form
@@ -272,10 +269,10 @@ function RecoverForm({
         if (value.trim()) onSubmit(value)
       }}
     >
-      <h2 className="text-2xl font-bold">Herstelcode invoeren</h2>
-      <p className="mt-1 text-[15px] text-soft">De code van 12 tekens die je kreeg bij het instellen.</p>
+      <h2 className="text-2xl font-bold">{t.parent.recoverTitle}</h2>
+      <p className="mt-1 text-[15px] text-soft">{t.parent.recoverNote}</p>
       <input
-        aria-label="Herstelcode"
+        aria-label={t.parent.recoveryCode}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         autoComplete="off"
@@ -291,7 +288,7 @@ function RecoverForm({
         disabled={disabled}
         className="mt-3 min-h-14 rounded-2xl bg-sun px-6 text-xl font-bold text-navy disabled:opacity-40"
       >
-        Verder
+        {t.common.next}
       </button>
     </form>
   )

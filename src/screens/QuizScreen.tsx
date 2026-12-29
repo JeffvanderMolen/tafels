@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { clockText, promptParts } from '../app/format'
 import { NumberPad, type PadKey } from '../components/NumberPad'
 import { isCorrectAnswer, type Answer, type LessonItem } from '../engine'
+import { useT } from '../i18n'
 
 const MAX_DIGITS = 3
 
@@ -26,6 +27,7 @@ interface Props {
  * instaptoets zonder klok, voor de toetsmodus met een zichtbare klok.
  */
 export function QuizScreen({ items, clock, onAnswer, onFinish, onQuit }: Props) {
+  const t = useT()
   const [index, setIndex] = useState(0)
   const [input, setInput] = useState('')
   const [finished, setFinished] = useState(false)
@@ -116,7 +118,7 @@ export function QuizScreen({ items, clock, onAnswer, onFinish, onQuit }: Props) 
         <button
           type="button"
           onClick={onQuit}
-          aria-label="Stoppen"
+          aria-label={t.lesson.stop}
           className="grid size-16 shrink-0 place-items-center rounded-full bg-black/20 text-white"
         >
           <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
@@ -127,12 +129,12 @@ export function QuizScreen({ items, clock, onAnswer, onFinish, onQuit }: Props) 
           <i className="block h-full rounded-full bg-sun transition-[width] duration-300" style={{ width: `${progress}%` }} />
         </div>
         {clock && (
-          <div className="rounded-full bg-white px-4 py-2 text-lg font-bold text-navy tabular-nums" data-testid="clock" aria-label="Tijd">
+          <div className="rounded-full bg-white px-4 py-2 text-lg font-bold text-navy tabular-nums" data-testid="clock" aria-label={t.quiz.time}>
             ⏱ {clockText(limitMs === null ? elapsed : limitMs - elapsed)}
           </div>
         )}
         <div className="rounded-full bg-black/15 px-4 py-2 text-lg font-semibold text-white" data-testid="count">
-          {fixedLength ? `${index}/${items.length}` : `${index} gedaan`}
+          {fixedLength ? `${index}/${items.length}` : t.quiz.done(index)}
         </div>
       </div>
 

@@ -19,6 +19,8 @@ export default defineConfig({
     baseURL: `http://localhost:${DEV_PORT}/tafels/`,
     browserName: 'webkit',
     hasTouch: true,
+    // Een Nederlandse iPad. Een nieuwe installatie volgt de taal van het apparaat.
+    locale: 'nl-NL',
   },
   projects: [
     { name: 'ipad-staand', testIgnore: /pwa\.spec/, use: { viewport: IPAD_STAAND } },

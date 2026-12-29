@@ -4,6 +4,7 @@ import { PACKAGES, addDays, localDate, packageFor } from '../../engine'
 import type { TafelDb } from '../../storage/db'
 import { updateLearner } from '../../storage/repo'
 import type { AppSettings, Learner } from '../../storage/types'
+import { LOCALES, MESSAGES, packageText, useLocale, useT, type Locale } from '../../i18n'
 
 function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
@@ -51,11 +52,15 @@ export function ParentSettings({
   db,
   learner,
   onChange,
+  onLocaleChange,
 }: {
   db: TafelDb
   learner: Learner
   onChange: (learner: Learner) => void
+  onLocaleChange: (locale: Locale) => Promise<void>
 }) {
+  const t = useT()
+  const locale = useLocale()
   const save = (next: Learner) => {
     onChange(next)
     void updateLearner(db, next)
@@ -63,73 +68,83 @@ export function ParentSettings({
   const set = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) =>
     save({ ...learner, settings: { ...learner.settings, [key]: value } })
   const s = learner.settings
-  const bonusMs = packageFor(s.packageId).speedBonusMs ?? 0
+  const pkg = packageFor(s.packageId)
+  const pkgText = packageText(pkg, locale)
+  const bonusMs = pkg.speedBonusMs ?? 0
   const today = localDate()
   const restDays = s.restDays ?? []
 
   return (
     <Card>
-      <h2 className="mb-1 text-[22px] font-bold">Instellingen</h2>
+      <h2 className="mb-1 text-[22px] font-bold">{t.settings.title}</h2>
+      <Row label={t.settings.language}>
+        <Chips
+          label={t.settings.language}
+          options={LOCALES.map((l) => ({ value: l, label: MESSAGES[l].languageName }))}
+          value={locale}
+          onPick={(l) => void onLocaleChange(l)}
+        />
+      </Row>
       <div className="border-t border-line py-3 first:border-t-0">
-        <span className="font-semibold">Oefenpakket</span>
+        <span className="font-semibold">{t.settings.package}</span>
         <div className="mt-2">
           <Chips
-            label="Oefenpakket"
-            options={PACKAGES.map((p) => ({ value: p.id, label: p.title }))}
+            label={t.settings.package}
+            options={PACKAGES.map((p) => ({ value: p.id, label: packageText(p, locale).title }))}
             value={s.packageId}
             onPick={(id) => set('packageId', id)}
           />
         </div>
         <p className="mt-2 text-sm text-soft">
-          {packageFor(s.packageId).description} De voortgang van elk pakket blijft bewaard als je wisselt.
+          {pkgText.description} {t.settings.packageKept}
         </p>
       </div>
-      <Row label="Naam" htmlFor="name">
+      <Row label={t.settings.name} htmlFor="name">
         <input
           id="name"
           type="text"
           value={learner.name}
           maxLength={20}
           autoComplete="off"
-          placeholder="Naam"
+          placeholder={t.settings.name}
           onChange={(e) => save({ ...learner, name: e.target.value })}
           className="min-h-12 rounded-xl border-2 border-line bg-tile px-3"
         />
       </Row>
-      {packageFor(s.packageId).tablesChoosable && (
+      {pkg.tablesChoosable && (
         <div className="border-t border-line py-3">
-          <span className="font-semibold">Welke tafels oefenen</span>
+          <span className="font-semibold">{t.settings.whichTables}</span>
           <div className="mt-2">
             <Chips
-              label="Tafels"
-              options={TABLES.map((t) => ({ value: t, label: String(t) }))}
-              value={(t: number) => s.tables.includes(t)}
-              onPick={(t) =>
-                set('tables', s.tables.includes(t) ? s.tables.filter((x) => x !== t) : [...s.tables, t].sort((a, b) => a - b))
+              label={t.settings.tables}
+              options={TABLES.map((n) => ({ value: n, label: String(n) }))}
+              value={(n: number) => s.tables.includes(n)}
+              onPick={(n) =>
+                set('tables', s.tables.includes(n) ? s.tables.filter((x) => x !== n) : [...s.tables, n].sort((a, b) => a - b))
               }
             />
           </div>
         </div>
       )}
-      <Row label="Sommen per les">
-        <Chips label="Sommen per les" options={[10, 15, 20].map((n) => ({ value: n, label: String(n) }))} value={s.lessonSize} onPick={(n) => set('lessonSize', n)} />
+      <Row label={t.settings.lessonSize}>
+        <Chips label={t.settings.lessonSize} options={[10, 15, 20].map((n) => ({ value: n, label: String(n) }))} value={s.lessonSize} onPick={(n) => set('lessonSize', n)} />
       </Row>
-      <Row label="Lessen per dag">
-        <Chips label="Lessen per dag" options={[1, 3, 5, 10].map((n) => ({ value: n, label: String(n) }))} value={s.maxLessonsPerDay} onPick={(n) => set('maxLessonsPerDay', n)} />
+      <Row label={t.settings.lessonsPerDay}>
+        <Chips label={t.settings.lessonsPerDay} options={[1, 3, 5, 10].map((n) => ({ value: n, label: String(n) }))} value={s.maxLessonsPerDay} onPick={(n) => set('maxLessonsPerDay', n)} />
       </Row>
-      <Row label="Tempogrens">
+      <Row label={t.settings.speedLimit}>
         <Chips
-          label="Tempogrens"
-          options={[3000, 4000, 5000, 6000].map((ms) => ({ value: ms, label: `${ms / 1000} s` }))}
+          label={t.settings.speedLimit}
+          options={[3000, 4000, 5000, 6000].map((ms) => ({ value: ms, label: t.settings.seconds(ms / 1000) }))}
           value={s.speedLimitMs}
           onPick={(ms) => set('speedLimitMs', ms)}
         />
       </Row>
       <p className="-mt-2 pb-2 text-sm text-soft">
-        In de laatste twee weken voor de toets is de grens automatisch 3 seconden.
-        {bonusMs > 0 && ` Bij ${packageFor(s.packageId).title} komt daar ${bonusMs / 1000} seconden bij.`}
+        {t.settings.speedNote}
+        {bonusMs > 0 && t.settings.speedBonus(pkgText.title, bonusMs / 1000)}
       </p>
-      <Row label="Datum van de toets" htmlFor="testDate">
+      <Row label={t.settings.testDate} htmlFor="testDate">
         <div className="flex gap-2">
           <input
             id="testDate"
@@ -140,19 +155,19 @@ export function ParentSettings({
           />
           {s.testDate && (
             <button type="button" className="min-h-12 rounded-xl bg-tile px-4 font-semibold" onClick={() => set('testDate', null)}>
-              Wissen
+              {t.common.clear}
             </button>
           )}
         </div>
       </Row>
       <div className="border-t border-line py-3">
-        <span className="font-semibold">Toetsformaat</span>
+        <span className="font-semibold">{t.settings.testFormat}</span>
         <div className="mt-2 flex flex-wrap gap-2">
           <Chips
-            label="Soort toets"
+            label={t.settings.testKind}
             options={[
-              { value: 'fixed' as const, label: 'Vast aantal sommen' },
-              { value: 'timed' as const, label: 'Tempotoets' },
+              { value: 'fixed' as const, label: t.settings.fixed },
+              { value: 'timed' as const, label: t.settings.timed },
             ]}
             value={s.testKind}
             onPick={(v) => set('testKind', v)}
@@ -161,40 +176,40 @@ export function ParentSettings({
         <div className="mt-3">
           {s.testKind === 'fixed' ? (
             <Chips
-              label="Aantal sommen in de toets"
-              options={[20, 30, 40, 50].map((n) => ({ value: n, label: `${n} sommen` }))}
+              label={t.settings.testCount}
+              options={[20, 30, 40, 50].map((n) => ({ value: n, label: t.settings.sums(n) }))}
               value={s.testCount}
               onPick={(n) => set('testCount', n)}
             />
           ) : (
             <Chips
-              label="Duur van de tempotoets"
-              options={[60, 120, 180].map((sec) => ({ value: sec, label: `${sec / 60} min` }))}
+              label={t.settings.testDuration}
+              options={[60, 120, 180].map((sec) => ({ value: sec, label: t.settings.minutes(sec / 60) }))}
               value={s.testSeconds}
               onPick={(sec) => set('testSeconds', sec)}
             />
           )}
         </div>
-        <p className="mt-2 text-sm text-soft">Stel het in zoals de toets op school. Toetsen tellen mee voor de leerdozen.</p>
+        <p className="mt-2 text-sm text-soft">{t.settings.testNote}</p>
       </div>
       {s.packageId === 'tafels-1-10' && (
-        <Row label="Af en toe een deelsom">
+        <Row label={t.settings.division}>
           <Chips
-            label="Af en toe een deelsom"
-            options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]}
+            label={t.settings.division}
+            options={[{ value: true, label: t.common.on }, { value: false, label: t.common.off }]}
             value={s.divisionEnabled}
             onPick={(v) => set('divisionEnabled', v)}
           />
         </Row>
       )}
       <div className="border-t border-line py-3">
-        <span className="font-semibold">Vlammetje bevriezen</span>
+        <span className="font-semibold">{t.settings.freeze}</span>
         <div className="mt-2">
           <Chips
-            label="Rustdag"
+            label={t.settings.restDay}
             options={[
-              { value: addDays(today, -1), label: 'Gisteren' },
-              { value: today, label: 'Vandaag' },
+              { value: addDays(today, -1), label: t.settings.yesterday },
+              { value: today, label: t.settings.today },
             ]}
             value={(d: string) => restDays.includes(d)}
             onPick={(d) =>
@@ -203,23 +218,22 @@ export function ParentSettings({
           />
         </div>
         <p className="mt-2 text-sm text-soft">
-          Ziek of een vrije dag? Kies de dag als rustdag. Het vlammetje gaat dan niet uit, maar telt de dag ook niet mee.
+          {t.settings.freezeNote}
         </p>
       </div>
-      <Row label="Som voorlezen">
+      <Row label={t.settings.readAloud}>
         <Chips
-          label="Som voorlezen"
-          options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]}
+          label={t.settings.readAloud}
+          options={[{ value: true, label: t.common.on }, { value: false, label: t.common.off }]}
           value={s.readAloud ?? false}
           onPick={(v) => set('readAloud', v)}
         />
       </Row>
       <p className="-mt-2 pb-2 text-sm text-soft">
-        Leest elke som voor in de les, met een knop om hem nog eens te horen. Dat gebeurt met een Nederlandse stem
-        op de iPad zelf. Is die er niet, dan blijft het stil.
+        {t.settings.readAloudNote}
       </p>
-      <Row label="Geluid">
-        <Chips label="Geluid" options={[{ value: true, label: 'Aan' }, { value: false, label: 'Uit' }]} value={s.sound} onPick={(v) => set('sound', v)} />
+      <Row label={t.settings.sound}>
+        <Chips label={t.settings.sound} options={[{ value: true, label: t.common.on }, { value: false, label: t.common.off }]} value={s.sound} onPick={(v) => set('sound', v)} />
       </Row>
     </Card>
   )

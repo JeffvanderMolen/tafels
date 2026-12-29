@@ -1,6 +1,7 @@
 import { Mascot } from '../components/Mascot'
 import { BigButton, Screen } from '../components/ui'
 import type { PathIsland } from '../engine'
+import { useT, type PackageText } from '../i18n'
 
 /** Het leerpad uit 5.3: een kronkelend pad met een eiland per stap. */
 export function PathScreen({
@@ -10,25 +11,29 @@ export function PathScreen({
   startText,
   canStart,
   packageTitle,
+  steps,
 }: {
   packageTitle: string
+  /** Titel en uitleg per stap, in de gekozen taal. */
+  steps: PackageText['steps']
   islands: PathIsland[]
   onStart: () => void
   onHome: () => void
   startText: string
   canStart: boolean
 }) {
+  const t = useT()
   return (
     <Screen>
       <div className="flex items-center justify-between text-white">
         <div>
-          <h1 className="text-[clamp(30px,5vw,42px)] leading-tight font-bold">Jouw leerpad</h1>
+          <h1 className="text-[clamp(30px,5vw,42px)] leading-tight font-bold">{t.path.title}</h1>
           <p className="text-lg" data-testid="path-package">
             {packageTitle}
           </p>
         </div>
         <button type="button" onClick={onHome} className="min-h-16 rounded-full bg-black/15 px-6 text-lg font-semibold">
-          Naar huis
+          {t.common.home}
         </button>
       </div>
 
@@ -36,7 +41,7 @@ export function PathScreen({
         {islands.map((island, i) => (
           <li key={island.id}>
             {i > 0 && <Connector fromLeft={i % 2 === 1} />}
-            <Island island={island} index={i} right={i % 2 === 1} />
+            <Island island={{ ...island, ...steps[island.id] }} index={i} right={i % 2 === 1} />
           </li>
         ))}
       </ol>
@@ -67,17 +72,18 @@ function Connector({ fromLeft }: { fromLeft: boolean }) {
 }
 
 function Island({ island, index, right }: { island: PathIsland; index: number; right: boolean }) {
+  const t = useT()
   const pct = Math.round(island.fraction * 100)
   const ring =
     island.status === 'done' ? 'var(--color-ok)' : island.status === 'off' ? 'var(--color-line)' : 'var(--color-sun)'
   const statusText =
     island.status === 'done'
-      ? 'Af!'
+      ? t.path.done
       : island.status === 'current'
-        ? 'Hier ben je'
+        ? t.path.current
         : island.status === 'off'
-          ? 'Staat nog uit'
-          : 'Komt nog'
+          ? t.path.off
+          : t.path.later
 
   return (
     <div
@@ -91,7 +97,7 @@ function Island({ island, index, right }: { island: PathIsland; index: number; r
         className="relative grid size-28 shrink-0 place-items-center rounded-full p-2 shadow-[0_6px_0_rgba(0,0,0,.12)]"
         style={{ background: `conic-gradient(${ring} ${pct}%, rgba(255,255,255,.35) 0)` }}
         role="img"
-        aria-label={`${island.title}: ${island.known} van ${island.total} gekend`}
+        aria-label={t.path.islandLabel(island.title, island.known, island.total)}
       >
         <div
           className={`grid size-full place-items-center rounded-full text-4xl font-bold ${
@@ -111,7 +117,7 @@ function Island({ island, index, right }: { island: PathIsland; index: number; r
         <h2 className="text-[22px] leading-tight font-bold">{island.title}</h2>
         <p className="text-[15px] text-soft">{island.note}</p>
         <p className="mt-1 font-semibold tabular-nums" data-testid={`island-${island.id}-count`}>
-          {island.known} van {island.total}
+          {t.path.known(island.known, island.total)}
         </p>
       </div>
     </div>
