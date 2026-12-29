@@ -18,7 +18,7 @@ export function spokenSum(item: Pick<LessonItem, 'a' | 'b' | 'form'>, locale: Lo
 }
 
 /** De voorkeursstem per taal, als die er is. */
-const PREFERRED: Record<Locale, string> = { nl: 'nl-nl', en: 'en-gb' }
+const PREFERRED: Record<Locale, string> = { nl: 'nl-nl', en: 'en-gb', de: 'de-de', fr: 'fr-fr', es: 'es-es' }
 
 /**
  * Een stem in de gekozen taal die op het apparaat zelf staat. Stemmen die via

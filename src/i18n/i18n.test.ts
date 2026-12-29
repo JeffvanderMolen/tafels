@@ -41,6 +41,8 @@ describe('vertalingen', () => {
           expect(text.steps[step.id], `${locale} ${pkg.id} ${step.id}`).toBeDefined()
         }
         expect(Object.keys(text.steps).sort()).toEqual(pkg.path.map((s) => s.id).sort())
+        // Een eigen vertaling, geen terugval op het Nederlands.
+        if (locale !== 'nl') expect(text.title, `${locale} ${pkg.id}`).not.toBe(pkg.title)
       }
     }
   })
@@ -59,11 +61,14 @@ describe('taal bij een nieuwe installatie', () => {
     expect(detectLocale(['nl-NL'])).toBe('nl')
     expect(detectLocale(['nl-BE', 'en-GB'])).toBe('nl')
     expect(detectLocale(['en-US'])).toBe('en')
-    expect(detectLocale(['de-DE', 'nl-NL'])).toBe('nl')
+    expect(detectLocale(['de-DE', 'nl-NL'])).toBe('de')
+    expect(detectLocale(['fr-BE'])).toBe('fr')
+    expect(detectLocale(['es-MX'])).toBe('es')
   })
 
   it('wordt Engels bij een taal die de app nog niet heeft', () => {
-    expect(detectLocale(['de-DE'])).toBe('en')
+    expect(detectLocale(['pl-PL'])).toBe('en')
+    expect(detectLocale(['tr-TR', 'it-IT'])).toBe('en')
     expect(detectLocale([])).toBe('en')
     expect(detectLocale(undefined)).toBe('en')
   })

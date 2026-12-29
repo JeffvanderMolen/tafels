@@ -80,3 +80,42 @@ test('de ouder kiest Engels en dat blijft zo na herladen', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Your learning path' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'The new ten' })).toBeVisible()
 })
+
+/** Geen enkel scherm mag breder worden dan de iPad door langere teksten. */
+async function expectNoSideScroll(page: Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+}
+
+const LANGUAGES = [
+  { locale: 'de-DE', hello: 'Hallo!', placement: 'Starte den Einstiegstest', start: 'Starte deine Übung', almost: 'Fast!', answer: 'Die Antwort ist', next: 'Weiter', parents: 'Für Eltern', settings: 'Einstellungen' },
+  { locale: 'fr-FR', hello: 'Salut !', placement: 'Commence le test de départ', start: 'Commence ta leçon', almost: 'Presque !', answer: 'La réponse est', next: 'Suivant', parents: 'Pour les parents', settings: 'Réglages' },
+  { locale: 'es-ES', hello: '¡Hola!', placement: 'Empieza la prueba inicial', start: 'Empieza tu lección', almost: '¡Casi!', answer: 'La respuesta es', next: 'Seguir', parents: 'Para padres', settings: 'Ajustes' },
+]
+
+for (const lang of LANGUAGES) {
+  test.describe(`op een iPad in ${lang.locale}`, () => {
+    test.use({ locale: lang.locale })
+
+    test('start in die taal, zonder dat het scherm breder wordt', async ({ page }) => {
+      await page.goto('./')
+      await expect(page.getByRole('heading', { name: lang.hello })).toBeVisible()
+      await expect(page.getByRole('button', { name: lang.placement })).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('lang', lang.locale.slice(0, 2))
+      await expectNoSideScroll(page)
+    })
+
+    test('geeft feedback in die taal en past ook in de les', async ({ page }) => {
+      await page.goto(FIXTURE_URL)
+      await expectNoSideScroll(page)
+      await page.getByRole('button', { name: lang.start }).click()
+      await expect(page.getByTestId('question')).toBeVisible()
+      const q = await currentQuestion(page)
+      await typeWithKeyboard(page, q.answer + 1)
+      await expect(page.getByRole('heading', { name: lang.almost })).toBeVisible()
+      await expect(page.getByText(`${lang.answer} ${q.answer}.`)).toBeVisible()
+      await expectNoSideScroll(page)
+      await page.getByRole('button', { name: lang.next }).click()
+    })
+  })
+}

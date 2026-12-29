@@ -30,4 +30,20 @@ describe('som voorlezen', () => {
     expect(localVoice([voice('en-US', true, 'Samantha'), voice('en-GB', true, 'Daniel')], 'en')?.name).toBe('Daniel')
     expect(localVoice([voice('en-US', true, 'Samantha')], 'en')?.name).toBe('Samantha')
   })
+
+  it('maakt in het Duits, Frans en Spaans een zin in die taal', () => {
+    expect(spokenSum({ a: 7, b: 8, form: 'mul' }, 'de')).toBe('7 mal 8')
+    expect(spokenSum({ a: 7, b: 8, form: 'div' }, 'de')).toBe('56 geteilt durch 8')
+    expect(spokenSum({ a: 7, b: 8, form: 'mul' }, 'fr')).toBe('7 fois 8')
+    expect(spokenSum({ a: 7, b: 8, form: 'div' }, 'fr')).toBe('56 divisé par 8')
+    expect(spokenSum({ a: 7, b: 8, form: 'mul' }, 'es')).toBe('7 por 8')
+    expect(spokenSum({ a: 7, b: 8, form: 'div' }, 'es')).toBe('56 entre 8')
+  })
+
+  it('kiest per taal een lokale stem, liefst uit het land zelf', () => {
+    const voices = [voice('de-AT', true, 'Anna AT'), voice('de-DE', true, 'Anna'), voice('fr-CA', true, 'Amélie'), voice('es-MX', true, 'Paulina'), voice('es-ES', false, 'Online')]
+    expect(localVoice(voices, 'de')?.name).toBe('Anna')
+    expect(localVoice(voices, 'fr')?.name).toBe('Amélie')
+    expect(localVoice(voices, 'es')?.name).toBe('Paulina')
+  })
 })

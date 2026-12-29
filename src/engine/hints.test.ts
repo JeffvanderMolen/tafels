@@ -158,3 +158,35 @@ describe('5.4 hints in het Engels', () => {
     expect(help.hint?.text).toBe('6 × 8 = 5 × 8 + 1 × 8 = 40 + 8.')
   })
 })
+
+describe('5.4 hints in het Duits, Frans en Spaans', () => {
+  it('geeft dezelfde rekenhulp in elke taal', () => {
+    expect(hintFor({ a: 9, b: 7 }, 'mul', 'de').text).toBe('9 × 7 = 10 × 7 minus 1 × 7 = 70 minus 7.')
+    expect(hintFor({ a: 9, b: 7 }, 'mul', 'fr').text).toBe('9 × 7 = 10 × 7 moins 1 × 7 = 70 moins 7.')
+    expect(hintFor({ a: 9, b: 7 }, 'mul', 'es').text).toBe('9 × 7 = 10 × 7 menos 1 × 7 = 70 menos 7.')
+    expect(hintFor({ a: 8, b: 7 }, 'div', 'de').text).toBe('Welche Aufgabe aus der 7er-Reihe ergibt 56?')
+    expect(hintFor({ a: 8, b: 7 }, 'div', 'fr').text).toBe('Quel calcul de la table de 7 donne 56 ?')
+    expect(hintFor({ a: 8, b: 7 }, 'div', 'es').text).toBe('¿Qué operación de la tabla del 7 da 56?')
+  })
+
+  it('heeft in elke taal dezelfde soort hint en verklapt het antwoord niet', () => {
+    for (const locale of ['de', 'fr', 'es'] as const) {
+      for (const form of ['mul', 'gapRight', 'gapLeft', 'div'] as const) {
+        for (let a = 1; a <= 20; a++) {
+          for (let b = 1; b <= 10; b++) {
+            const hint = hintFor({ a, b }, form, locale)
+            expect(hint.kind).toBe(hintFor({ a, b }, form).kind)
+            if (form === 'mul' && a > 1 && b > 1) expect(hint.text).not.toContain(`= ${a * b}.`)
+          }
+        }
+      }
+    }
+  })
+
+  it('zegt na een fout het goede antwoord in elke taal', () => {
+    const item = { factKey: 'mul:6x8', form: 'mul' as const, a: 6, b: 8 }
+    expect(helpAfterWrong(item, 1, 'de').message).toBe('Die Antwort ist 48. Diese Aufgabe kommt gleich noch einmal.')
+    expect(helpAfterWrong(item, 1, 'fr').message).toBe("La réponse est 48. Ce calcul va revenir tout à l'heure.")
+    expect(helpAfterWrong(item, 1, 'es').message).toBe('La respuesta es 48. Esta operación volverá enseguida.')
+  })
+})
